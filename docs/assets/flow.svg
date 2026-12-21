@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 300" width="1240" height="300" role="img" aria-label="From a client message to a Jira change request: compare with the signed scope, check team evidence, weigh plans A to D, record a human decision">
+  <defs>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8b5cff"/><stop offset=".5" stop-color="#3b6bff"/><stop offset="1" stop-color="#12d0e0"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#4f46e5" flood-opacity=".16"/></filter>
+  </defs>
+  <style>
+    text { font-family: -apple-system, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .card { fill: #fff; stroke: #e3dbff; filter: url(#soft); }
+    .t { font-size: 19px; font-weight: 750; fill: #14183a; }
+    .s { font-size: 14px; fill: #5d6585; }
+    .n { font-size: 13px; font-weight: 800; fill: #fff; }
+    .glow { fill: none; stroke: #6d4cff; stroke-width: 3; opacity: 0; }
+    .g1 { animation: on 10s linear infinite 0s; } .g2 { animation: on 10s linear infinite 2s; } .g3 { animation: on 10s linear infinite 4s; } .g4 { animation: on 10s linear infinite 6s; } .g5 { animation: on 10s linear infinite 8s; }
+    @keyframes on { 0% { opacity: 0; } 4% { opacity: 1; } 20% { opacity: 1; } 24% { opacity: 0; } 100% { opacity: 0; } }
+    .dash { stroke-dasharray: 8 10; animation: flow 1.2s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -18; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <path class="dash" d="M118 150H1122" stroke="url(#line)" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle r="9" fill="#6d4cff"><animateMotion dur="10s" repeatCount="indefinite" path="M118 150H1122"/></circle>
+  <circle r="16" fill="#6d4cff" fill-opacity=".18"><animateMotion dur="10s" repeatCount="indefinite" path="M118 150H1122"/></circle>
+
+  <g transform="translate(10 62)">
+    <rect class="card" width="216" height="176" rx="22"/><rect class="glow g1" width="216" height="176" rx="22"/>
+    <circle cx="34" cy="34" r="16" fill="#6d4cff"/><text class="n" x="34" y="39" text-anchor="middle">1</text>
+    <text class="t" x="20" y="88">Client message</text><text class="s" x="20" y="114">English or Hinglish,</text><text class="s" x="20" y="134">chat, email, WhatsApp</text>
+  </g>
+  <g transform="translate(262 62)">
+    <rect class="card" width="216" height="176" rx="22"/><rect class="glow g2" width="216" height="176" rx="22"/>
+    <circle cx="34" cy="34" r="16" fill="#2f6bff"/><text class="n" x="34" y="39" text-anchor="middle">2</text>
+    <text class="t" x="20" y="88">Scope check</text><text class="s" x="20" y="114">vs the signed baseline,</text><text class="s" x="20" y="134">every claim quoted</text>
+  </g>
+  <g transform="translate(514 62)">
+    <rect class="card" width="216" height="176" rx="22"/><rect class="glow g3" width="216" height="176" rx="22"/>
+    <circle cx="34" cy="34" r="16" fill="#08a8c4"/><text class="n" x="34" y="39" text-anchor="middle">3</text>
+    <text class="t" x="20" y="88">Team evidence</text><text class="s" x="20" y="114">skills from quizzes and</text><text class="s" x="20" y="134">ratings, never guessed</text>
+  </g>
+  <g transform="translate(766 62)">
+    <rect class="card" width="216" height="176" rx="22"/><rect class="glow g4" width="216" height="176" rx="22"/>
+    <circle cx="34" cy="34" r="16" fill="#f59e0b"/><text class="n" x="34" y="39" text-anchor="middle">4</text>
+    <text class="t" x="20" y="88">Plans A to D</text><text class="s" x="20" y="114">what-if with your own</text><text class="s" x="20" y="134">effort assumptions</text>
+  </g>
+  <g transform="translate(1018 62)">
+    <rect class="card" width="212" height="176" rx="22"/><rect class="glow g5" width="212" height="176" rx="22"/>
+    <circle cx="34" cy="34" r="16" fill="#0fcb8c"/><text class="n" x="34" y="39" text-anchor="middle">5</text>
+    <text class="t" x="20" y="88">You decide</text><text class="s" x="20" y="114">one click, one Jira</text><text class="s" x="20" y="134">change request</text>
+  </g>
+</svg>

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-label="ArchLens for Jira: scope, capability and delivery decisions backed by evidence">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a1a9e"/><stop offset=".5" stop-color="#4f2be8"/><stop offset="1" stop-color="#2f6bff"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="4" y1="3" x2="44" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CFF"/><stop offset=".52" stop-color="#3B6BFF"/><stop offset="1" stop-color="#12D0E0"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="pink"><stop stop-color="#ff4d94" stop-opacity=".55"/><stop offset="1" stop-color="#ff4d94" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cyan"><stop stop-color="#08c4da" stop-opacity=".5"/><stop offset="1" stop-color="#08c4da" stop-opacity="0"/></radialGradient>
+    <clipPath id="clip"><rect width="1280" height="380" rx="28"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: -apple-system, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .drift-a { animation: da 14s ease-in-out infinite alternate; }
+    .drift-b { animation: db 17s ease-in-out infinite alternate; }
+    @keyframes da { to { transform: translate(-120px, 40px) scale(1.15); } }
+    @keyframes db { to { transform: translate(110px, -30px) scale(1.1); } }
+    .scan { transform-origin: 24px 28px; animation: spin 6s linear infinite; }
+    .core { transform-origin: 24px 28px; animation: pulse 2.8s ease-in-out infinite; }
+    .spark { transform-origin: 37.4px 12.6px; animation: tw 3.2s ease-in-out infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { transform: scale(1.12); } }
+    @keyframes tw { 0%,100% { transform: scale(.6) rotate(0); opacity: .6; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
+    .rise { opacity: 0; animation: rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
+    @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    .chip { opacity: 0; animation: chip .6s ease-out forwards; }
+    @keyframes chip { from { opacity: 0; transform: translateY(10px) scale(.92); } to { opacity: 1; transform: none; } }
+    .ring { stroke-dasharray: 5 9; transform-origin: 1010px 190px; animation: spin 40s linear infinite; }
+    .ring2 { transform-origin: 1010px 190px; animation: spin 26s linear infinite reverse; }
+    .dot { animation: blink 2s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; opacity: 1 !important; } }
+  </style>
+  <g clip-path="url(#clip)">
+    <rect width="1280" height="380" fill="url(#bg)"/>
+    <circle class="drift-a" cx="1100" cy="330" r="260" fill="url(#pink)"/>
+    <circle class="drift-b" cx="760" cy="20" r="240" fill="url(#cyan)"/>
+    <g opacity=".07" stroke="#fff"><path d="M0 95H1280M0 190H1280M0 285H1280M320 0V380M640 0V380M960 0V380"/></g>
+
+    <g transform="translate(70 62) scale(2.3)">
+      <rect x="2" y="2" width="44" height="44" rx="13.5" fill="url(#mark)"/>
+      <rect x="2" y="2" width="44" height="22" rx="13.5" fill="url(#sheen)"/>
+      <path d="M12.5 35V26.2a11.5 11.5 0 0 1 23 0V35" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M21.4 14.6h5.2l-1.2-2.9h-2.8Z" fill="#fff" fill-opacity=".92"/>
+      <circle class="scan" cx="24" cy="28" r="9.4" fill="none" stroke="#B8F4FF" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="13 46"/>
+      <circle class="core" cx="24" cy="28" r="5.4" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2.4"/>
+      <path d="m28.1 32.2 3.6 3.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <path class="spark" d="M37.4 9.2l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9Z" fill="#FFE27A"/>
+    </g>
+
+    <g class="rise" style="animation-delay:.1s"><text x="200" y="128" fill="#fff" font-size="70" font-weight="800" letter-spacing="-3">ArchLens</text></g>
+    <g class="rise" style="animation-delay:.3s"><text x="204" y="170" fill="#d9d2ff" font-size="26" font-weight="600">for Jira · evidence-backed scope decisions</text></g>
+    <g class="rise" style="animation-delay:.55s">
+      <text x="70" y="252" fill="#fff" font-size="31" font-weight="700">Client says “bas ye bhi add kar do.”</text>
+      <text x="70" y="294" fill="#e8e3ff" font-size="24">ArchLens shows what was agreed, what changed, and whether your team can deliver it.</text>
+    </g>
+
+    <g transform="translate(70 322)">
+      <g class="chip" style="animation-delay:1s"><rect width="138" height="34" rx="17" fill="#0fcb8c" fill-opacity=".2" stroke="#7bffd3" stroke-opacity=".6"/><circle cx="20" cy="17" r="5" fill="#7bffd3" class="dot"/><text x="34" y="23" fill="#eafff7" font-size="15" font-weight="700">Measured</text></g>
+      <g class="chip" style="animation-delay:1.2s" transform="translate(150 0)"><rect width="150" height="34" rx="17" fill="#2f6bff" fill-opacity=".28" stroke="#9fc0ff" stroke-opacity=".7"/><circle cx="20" cy="17" r="5" fill="#9fc0ff"/><text x="34" y="23" fill="#eef4ff" font-size="15" font-weight="700">Calculated</text></g>
+      <g class="chip" style="animation-delay:1.4s" transform="translate(312 0)"><rect width="150" height="34" rx="17" fill="#ffb020" fill-opacity=".25" stroke="#ffd98a" stroke-opacity=".8"/><circle cx="20" cy="17" r="5" fill="#ffd98a"/><text x="34" y="23" fill="#fff6e0" font-size="15" font-weight="700">Assumption</text></g>
+      <g class="chip" style="animation-delay:1.6s" transform="translate(474 0)"><rect width="132" height="34" rx="17" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".5"/><circle cx="20" cy="17" r="5" fill="#fff"/><text x="34" y="23" fill="#fff" font-size="15" font-weight="700">Unknown</text></g>
+    </g>
+
+    <g>
+      <circle class="ring" cx="1010" cy="190" r="128" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+      <circle cx="1010" cy="190" r="92" fill="none" stroke="#fff" stroke-opacity=".22"/>
+      <g class="ring2"><circle cx="1010" cy="62" r="7" fill="#7bffd3"/></g>
+      <g transform="translate(940 120) scale(1.45)">
+        <rect x="2" y="2" width="44" height="44" rx="13.5" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".5"/>
+        <path d="M12.5 35V26.2a11.5 11.5 0 0 1 23 0V35" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="28" r="5.4" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-width="2.4"/>
+        <path d="m28.1 32.2 3.6 3.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+</svg>

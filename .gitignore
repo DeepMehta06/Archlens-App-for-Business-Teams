@@ -23,3 +23,6 @@ forge-app/static/ui/build/
 
 forge-app/static/ui/.preview/
 forge-app/static/ui/dist/
+
+forge-app/.local-readme/
+.impeccable/
