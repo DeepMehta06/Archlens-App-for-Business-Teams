@@ -99,6 +99,129 @@ const teamMember = z.object({
 });
 export type TeamMemberRecord = z.infer<typeof teamMember>;
 
+
+const assessmentSkill = z.object({ skill_name: z.string(), category: z.string().optional(), required_level: z.number().optional() });
+const assessmentResultSkill = z.object({
+  skill_name: z.string(),
+  skill_key: z.string(),
+  competency: z.number(),
+  level: z.string(),
+  questions: z.number(),
+  correct: z.number(),
+  missed_concepts: z.array(z.string()),
+  confidence: z.enum(['normal', 'low']),
+  required_level: z.number().nullable().optional(),
+});
+const assessment = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  requested_by: z.string(),
+  title: z.string(),
+  context: z.string(),
+  skills: z.array(assessmentSkill),
+  status: z.enum(['generating', 'ready', 'submitted', 'failed']),
+  error_message: z.string().nullable(),
+  question_count: z.number(),
+  created_at: z.string(),
+  submitted_at: z.string().nullable(),
+  result: z
+    .object({
+      skills: z.array(assessmentResultSkill),
+      review: z.array(
+        z.object({
+          question_id: z.string(),
+          skill_name: z.string(),
+          question: z.string(),
+          options: z.array(z.string()),
+          chosen_index: z.number(),
+          correct_index: z.number(),
+          correct: z.boolean(),
+          explanation: z.string(),
+        }),
+      ),
+    })
+    .nullable(),
+  questions: z
+    .array(z.object({ id: z.string(), skill_key: z.string(), skill_name: z.string(), type: z.string(), difficulty: z.string(), question: z.string(), options: z.array(z.string()) }))
+    .optional(),
+});
+export type Assessment = z.infer<typeof assessment>;
+
+const learningNode = z
+  .object({
+    node_number: z.number(),
+    node_type: z.string(),
+    scope: z.string().optional(),
+    description: z.string().optional(),
+    gap_reduction_percentage: z.number().optional(),
+    estimated_duration_minutes: z.number().optional(),
+    learning_objectives: z.array(z.string()).optional(),
+    key_concepts: z.array(z.string()).optional(),
+    difficulty_level: z.string().optional(),
+  })
+  .passthrough();
+const learningPath = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  skill_name: z.string(),
+  status: z.string(),
+  stage: z.string(),
+  error_message: z.string().nullable(),
+  source: z.string().nullable().optional(),
+  current_competency: z.number(),
+  target_competency: z.number(),
+  context: z.string(),
+  path: z
+    .object({
+      analysis: z.record(z.string(), z.unknown()).optional(),
+      design: z.record(z.string(), z.unknown()).optional(),
+      learning_objectives: z.array(z.string()).optional(),
+      success_criteria: z.array(z.string()).optional(),
+      prerequisites: z.array(z.string()).optional(),
+      nodes: z.array(learningNode),
+    })
+    .passthrough()
+    .nullable(),
+  completed_nodes: z.array(z.number()),
+  progress_percent: z.number().nullable(),
+  projected_competency: z.number().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type LearningPathView = z.infer<typeof learningPath>;
+
+const teamAnalytics = z.object({
+  members: z.array(
+    z.object({
+      account_id: z.string(),
+      display_name: z.string(),
+      evidence_points: z.number(),
+      average_competency: z.number().nullable(),
+      strongest: z.tuple([z.string(), z.number()]).nullable(),
+    }),
+  ),
+  heatmap: z.array(
+    z.object({
+      skill_key: z.string(),
+      name: z.string(),
+      category: z.string(),
+      cells: z.record(z.string(), z.number().nullable()),
+      best: z.number(),
+      average: z.number(),
+      assessed_by: z.number(),
+      proficient_members: z.array(z.string()),
+    }),
+  ),
+  distribution: z.array(z.object({ level: z.string(), count: z.number() })),
+  critical_gaps: z.array(z.object({ kind: z.enum(['team_gap', 'single_point_of_failure']), skill: z.string(), category: z.string(), best: z.number(), detail: z.string() })),
+  categories: z.array(z.object({ category: z.string(), skills: z.number(), average_best: z.number(), below_threshold: z.number() })),
+  without_evidence: z.array(z.string()),
+  unknown_members: z.array(z.string()),
+  gap_threshold: z.number(),
+  evidence_points: z.number(),
+});
+export type TeamAnalytics = z.infer<typeof teamAnalytics>;
+
 async function call<T>(transport: RemoteTransport, remote: 'archlens' | 'adivirtus', req: RemoteRequest, schema: z.ZodType<T>): Promise<T> {
   let response;
   try {
@@ -207,5 +330,44 @@ export class AdiVirtusClient {
   taxonomy() {
     return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/taxonomy' },
       z.array(z.object({ skill_id: z.string(), name: z.string(), category: z.string(), subcategory: z.string().nullable().optional() })));
+  }
+
+  teamAnalytics(accountIds: string[]) {
+    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/team-analytics?account_ids=${encodeURIComponent(accountIds.join(','))}` }, teamAnalytics);
+  }
+
+  createAssessment(body: { account_id: string; title?: string; context?: string; skills: Array<{ skill_name: string; category?: string; required_level?: number }> }, idempotencyKey: string) {
+    return call(this.transport, 'adivirtus', { method: 'POST', path: '/forge/v1/assessments', body, idempotencyKey }, z.object({ assessment, replayed: z.boolean() }));
+  }
+
+  listAssessments() {
+    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/assessments' }, z.array(assessment));
+  }
+
+  getAssessment(id: string) {
+    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/assessments/${encodeURIComponent(id)}` }, assessment);
+  }
+
+  submitAssessment(id: string, answers: Record<string, number>) {
+    return call(this.transport, 'adivirtus', { method: 'POST', path: `/forge/v1/assessments/${encodeURIComponent(id)}/submit`, body: { answers } }, z.object({ assessment, replayed: z.boolean() }));
+  }
+
+  createLearningPath(
+    body: { account_id: string; skill_name: string; category?: string; current_competency: number; target_competency: number; priority?: string; context?: string; root_problem?: string },
+    idempotencyKey: string,
+  ) {
+    return call(this.transport, 'adivirtus', { method: 'POST', path: '/forge/v1/learning-paths', body, idempotencyKey }, z.object({ path: learningPath, replayed: z.boolean() }));
+  }
+
+  listLearningPaths() {
+    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/learning-paths' }, z.array(learningPath));
+  }
+
+  getLearningPath(id: string) {
+    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}` }, learningPath);
+  }
+
+  setLearningProgress(id: string, completedNodes: number[]) {
+    return call(this.transport, 'adivirtus', { method: 'PUT', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}/progress`, body: { completed_nodes: completedNodes } }, learningPath);
   }
 }

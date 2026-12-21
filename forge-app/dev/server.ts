@@ -8,7 +8,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { dispatch } from '../src/app/resolvers';
-import { localWorkflow, PROJECT_KEY, URLS } from './local';
+import { accountContext, localWorkflow, PROJECT_KEY, URLS } from './local';
 
 const PORT = Number(process.env.LOCAL_PORT ?? 5180);
 const UI_DIR = resolve(__dirname, '..', 'static', 'ui', 'build');
@@ -35,7 +35,7 @@ createServer(async (req, res) => {
       const users = await jira.listAssignableUsers(PROJECT_KEY);
       const requested = String(req.headers['x-local-account'] ?? '');
       const accountId = users.some((u) => u.accountId === requested) ? requested : users[0].accountId;
-      const result = await dispatch(workflow, name, { projectKey: PROJECT_KEY, accountId }, body.payload ?? {});
+      const result = await accountContext.run(accountId, () => dispatch(workflow, name, { projectKey: PROJECT_KEY, accountId }, body.payload ?? {}));
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
       return;
     }

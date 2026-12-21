@@ -36,6 +36,15 @@ const handlers: Record<HandlerName, Handler> = {
   decisions: (wf, ctx) => wf.decisions(ctx),
   workItems: (wf, ctx) => wf.workItems(ctx),
   activity: (wf, ctx, p) => wf.activity(ctx, p.limit),
+  teamAnalytics: (wf, ctx) => wf.teamAnalytics(ctx),
+  requestAssessment: (wf, ctx, p) => wf.requestAssessment(ctx, p),
+  assessments: (wf, ctx) => wf.assessments(ctx),
+  getAssessment: (wf, ctx, p) => wf.getAssessment(ctx, p.assessmentId),
+  submitAssessment: (wf, ctx, p) => wf.submitAssessment(ctx, p.assessmentId, p.answers),
+  startLearningPath: (wf, ctx, p) => wf.startLearningPath(ctx, p),
+  learningPaths: (wf, ctx) => wf.learningPaths(ctx),
+  getLearningPath: (wf, ctx, p) => wf.getLearningPath(ctx, p.pathId),
+  setLearningProgress: (wf, ctx, p) => wf.setLearningProgress(ctx, p.pathId, p.completedNodes),
 };
 
 export const handlerNames = Object.keys(handlers) as HandlerName[];

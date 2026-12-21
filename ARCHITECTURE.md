@@ -13,6 +13,13 @@ Rovo agent --actions (read/analyse only)-->  same workflow service         --For
 - **Impact (`src/domain/impact.ts`, rules R1-R7) and scenarios A-D (`src/domain/scenarios.ts`)** are pure functions. Every number is a `Valued<T>` with kind measured, calculated, assumption or unknown, plus source and trace.
 - **Backends:** `/forge/v1` routes verify the Forge Invocation Token (RS256, JWKS, `iss`, `aud`, app id) and take the tenant from `installationId`. State-creating POSTs need an `Idempotency-Key`. Existing Python algorithms are called, not rewritten.
 - **Decisions:** a Jira change request is created only after explicit confirmation. It is found by label `archlens-cr-<decisionId>` before creating, so a retry never duplicates it.
-- **Rovo:** four actions (`get-scope-baseline`, `analyze-scope-change`, `get-change-analysis`, `get-team-capability`). None can approve scope or write a decision to Jira.
+- **Rovo:** six actions (`get-scope-baseline`, `analyze-scope-change`, `get-change-analysis`, `get-team-capability`, `get-team-analytics`, `get-learning-plans`). None can approve scope, write a decision to Jira, or take an assessment.
 
 API contracts: PLAN.md section 5.5.
+
+## Assessments, learning paths and analytics (AdiVirtus features)
+- **Who can do what** is decided from the verified token principal in the AdiVirtus adapter, never from the request body: anyone on the installation can request an assessment or path for a team member and read results; only the person it belongs to can see the questions, submit answers or tick steps.
+- **Assessments:** questions are generated asynchronously (`generating` to `ready`), the answer key and explanations stay on the server until submission, answers are validated (all questions, option 0-3), scoring is difficulty-weighted, and the result is stored as `MemberSkillAssessment`. `member_evidence` combines it with manager ratings through AdiVirtus' `calculate_updated_score`.
+- **Learning paths:** a job per request (idempotent), designed by `ADDIEAgent` in production. Progress is stored per step; the projected level is derived, labelled calculated, and can be applied to the What-If simulator as an explicit assumption.
+- **Analytics:** computed per request from recorded evidence, using AdiVirtus' level bands and 70-point threshold. "Single point of failure" (exactly one proficient person) and "team gap" (nobody proficient) are new rules.
+- **Skill priority** is a fixed, documented rule (`services.priority_for`), shown with its definition in the UI.

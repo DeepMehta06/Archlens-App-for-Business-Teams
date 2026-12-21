@@ -21,6 +21,8 @@ export class FakeRemotes implements RemoteTransport {
   private snapshots: any[] = [];
   private members: any[] = [];
   private n = 0;
+  private assessments = new Map<string, any>();
+  private paths = new Map<string, any>();
 
   private ok(body: unknown, status = 200): RemoteResponse {
     return { status, body };
@@ -115,6 +117,47 @@ export class FakeRemotes implements RemoteTransport {
       if (req.method === 'GET' && capMatch) {
         const job = this.capJobs.get(decodeURIComponent(capMatch[1]));
         return job ? this.ok(this.capView(this.poll(job))) : this.ok({ error_code: 'job_not_found', message: 'Capability job not found.' }, 404);
+      }
+      if (req.method === 'GET' && req.path.startsWith('/forge/v1/team-analytics')) {
+        return this.ok({ members: [], heatmap: [], distribution: [{ level: 'Expert', count: 0 }], critical_gaps: [], categories: [], without_evidence: [], unknown_members: [], gap_threshold: 70, evidence_points: 0 });
+      }
+      if (req.path === '/forge/v1/assessments' && req.method === 'POST') {
+        const prior = this.replay(req, 'asm');
+        if (prior) return this.ok({ assessment: this.assessments.get(prior), replayed: true }, 202);
+        const id = `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`;
+        const a = { id, account_id: body.account_id, requested_by: 'pm', title: body.title ?? '', context: body.context ?? '', skills: body.skills, status: 'ready', error_message: null, question_count: 1, created_at: '2026-12-21T09:00:00Z', submitted_at: null, result: null };
+        this.assessments.set(id, a);
+        this.idem.set(`asm:${req.idempotencyKey}`, id);
+        return this.ok({ assessment: a, replayed: false }, 202);
+      }
+      if (req.path === '/forge/v1/assessments' && req.method === 'GET') return this.ok([...this.assessments.values()]);
+      const asm = req.path.match(/^\/forge\/v1\/assessments\/([^/]+)(\/submit)?$/);
+      if (asm) {
+        const a = this.assessments.get(asm[1]);
+        if (!a) return this.ok({ error_code: 'assessment_not_found', message: 'Assessment not found.' }, 404);
+        if (asm[2]) {
+          const replayed = a.status === 'submitted';
+          Object.assign(a, { status: 'submitted', submitted_at: '2026-12-21T09:30:00Z', result: { skills: [], review: [] } });
+          return this.ok({ assessment: a, replayed });
+        }
+        return this.ok({ ...a, questions: [{ id: 'q-1', skill_key: 'k', skill_name: 'Payment Systems', type: 'multiple_choice', difficulty: 'easy', question: 'Q?', options: ['a', 'b', 'c', 'd'] }] });
+      }
+      if (req.path === '/forge/v1/learning-paths' && req.method === 'POST') {
+        const prior = this.replay(req, 'lp');
+        if (prior) return this.ok({ path: this.paths.get(prior), replayed: true }, 202);
+        const id = `00000000-0000-4000-9000-${String(++this.n).padStart(12, '0')}`;
+        const path = { id, account_id: body.account_id, skill_name: body.skill_name, status: 'completed', stage: 'completed', error_message: null, source: 'fixture', current_competency: body.current_competency, target_competency: body.target_competency, context: body.context ?? '', path: { nodes: [{ node_number: 1, node_type: 'article' }, { node_number: 2, node_type: 'video' }] }, completed_nodes: [], progress_percent: 0, projected_competency: body.current_competency, created_at: '2026-12-21T09:00:00Z', updated_at: '2026-12-21T09:00:00Z' };
+        this.paths.set(id, path);
+        this.idem.set(`lp:${req.idempotencyKey}`, id);
+        return this.ok({ path, replayed: false }, 202);
+      }
+      if (req.path === '/forge/v1/learning-paths' && req.method === 'GET') return this.ok([...this.paths.values()]);
+      const lp = req.path.match(/^\/forge\/v1\/learning-paths\/([^/]+)(\/progress)?$/);
+      if (lp) {
+        const path = this.paths.get(lp[1]);
+        if (!path) return this.ok({ error_code: 'path_not_found', message: 'Learning path not found.' }, 404);
+        if (lp[2]) Object.assign(path, { completed_nodes: body.completed_nodes, progress_percent: (body.completed_nodes.length / 2) * 100, projected_competency: path.target_competency });
+        return this.ok(path);
       }
       if (req.method === 'GET' && req.path === '/forge/v1/team-members') return this.ok(this.members);
       const member = req.path.match(/^\/forge\/v1\/team-members\/([^/]+)(\/skills)?$/);

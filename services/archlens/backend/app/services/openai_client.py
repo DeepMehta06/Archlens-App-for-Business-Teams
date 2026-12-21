@@ -1,9 +1,11 @@
-"""OpenAI-compatible chat provider with the same interface as ``OllamaClient``.
+"""OpenAI-compatible chat provider (OpenAI, or Google Gemini through its OpenAI-compatible
+endpoint) with the same interface as ``OllamaClient``.
 
 It inherits ``chat_json`` (schema-guided output, Pydantic validation, one corrective retry)
 from ``OllamaClient`` unchanged and only replaces the transport, so every service that
 calls the model behaves the same whichever provider is configured.
 """
+import json
 import time
 from collections.abc import AsyncIterator
 from typing import Any, Optional
@@ -27,15 +29,16 @@ logger = get_logger(__name__)
 class OpenAIClient(OllamaClient):
     def __init__(self, settings: Optional[Settings] = None, http: Optional[httpx.AsyncClient] = None):
         super().__init__(settings, http)
-        self._base = self._settings.OPENAI_BASE_URL.rstrip("/")
+        self._base = self._settings.hosted_base_url.rstrip("/")
+        self._gemini = self._settings.LLM_PROVIDER == "gemini"
 
     @property
     def model(self) -> str:
-        return self._settings.OPENAI_MODEL
+        return self._settings.hosted_model
 
     @property
     def embed_model(self) -> str:
-        return self._settings.OPENAI_EMBED_MODEL or ""
+        return self._settings.hosted_embed_model or ""
 
     def _client(self) -> httpx.AsyncClient:
         if self._http is None:
@@ -43,9 +46,13 @@ class OpenAIClient(OllamaClient):
         return self._http
 
     def _headers(self) -> dict[str, str]:
-        if not self._settings.OPENAI_API_KEY:
-            raise OllamaUnavailable("OPENAI_API_KEY is not configured.")
-        return {"Authorization": f"Bearer {self._settings.OPENAI_API_KEY}"}
+        if not self._settings.hosted_api_key:
+            raise OllamaUnavailable(f"{self._key_name} is not configured.")
+        return {"Authorization": f"Bearer {self._settings.hosted_api_key}"}
+
+    @property
+    def _key_name(self) -> str:
+        return "GEMINI_API_KEY" if self._gemini else "OPENAI_API_KEY"
 
     async def _post_openai(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -69,14 +76,14 @@ class OpenAIClient(OllamaClient):
         return [m for m in (self.model, self.embed_model) if m]
 
     async def health(self) -> dict[str, Any]:
-        configured = bool(self._settings.OPENAI_API_KEY)
+        configured = bool(self._settings.hosted_api_key)
         return {
             "reachable": configured,
             "model": self.model,
             "model_installed": configured,
             "embed_model": self.embed_model,
             "embed_model_installed": configured and bool(self.embed_model),
-            "error": None if configured else "OPENAI_API_KEY is not configured.",
+            "error": None if configured else f"{self._key_name} is not configured.",
         }
 
     def _openai_payload(
@@ -96,7 +103,13 @@ class OpenAIClient(OllamaClient):
         }
         if num_predict:
             payload["max_tokens"] = num_predict
-        if schema is not None:
+        if schema is not None and self._gemini:
+            payload["response_format"] = {"type": "json_object"}
+            payload["messages"] = [
+                {"role": "system", "content": "Reply with a single JSON object and nothing else. It must validate against this JSON Schema: " + json.dumps(schema)},
+                *payload["messages"],
+            ]
+        elif schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": str(schema.get("title", "output"))[:64], "schema": schema, "strict": False},
@@ -157,7 +170,7 @@ class OpenAIClient(OllamaClient):
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not self.embed_model:
-            raise OllamaUnavailable("OPENAI_EMBED_MODEL is not configured.")
+            raise OllamaUnavailable("The embedding model is not configured (OPENAI_EMBED_MODEL or GEMINI_EMBED_MODEL).")
         data = await self._post_openai("/embeddings", {"model": self.embed_model, "input": texts})
         vectors = [row.get("embedding") for row in sorted(data.get("data", []), key=lambda r: r.get("index", 0))]
         if len(vectors) != len(texts) or not all(isinstance(v, list) for v in vectors):

@@ -71,6 +71,22 @@ export interface CoverageSkill {
   evidence_sources: string[];
   gap: number | null;
   specialist_recommended: boolean;
+  priority?: SkillPriority;
+  root_problems?: Array<{ member: string; text: string; evidence: string | null }>;
+  business_impact?: string | null;
+  descriptions?: string[];
+}
+
+export type SkillPriority = 'critical' | 'high' | 'medium' | 'none' | 'unknown';
+
+export interface CategorySummary {
+  category: string;
+  skills: number;
+  covered: number;
+  gaps: number;
+  unassessed: number;
+  average_required: number;
+  average_best: number | null;
 }
 
 export interface CapabilityResult {
@@ -86,7 +102,9 @@ export interface CapabilityResult {
       assessed_skills: number;
       adivirtus_gaps: Array<{ skill: string; competency: number; required_level: number; gap: number }>;
       average_competency: number | null;
+      skills?: Record<string, { competency: number; sources: string[] }>;
     }>;
+    categories?: CategorySummary[];
     unknown_members: string[];
     summary: {
       covered: number;

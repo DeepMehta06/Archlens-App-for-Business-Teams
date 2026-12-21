@@ -4,6 +4,7 @@ import { z } from 'zod';
 const requestId = z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/, 'requestId must be 8-100 safe characters');
 const id = z.string().min(1).max(120);
 const issueKey = z.string().regex(/^[A-Z][A-Z0-9_]{1,49}-\d{1,9}$/, 'Invalid Jira issue key');
+const uuid = z.string().uuid();
 const findingKey = z.string().regex(/^F\d{1,4}$/);
 
 export const assumptionsSchema = z
@@ -54,6 +55,38 @@ export const schemas = {
   retryDecisionJira: z.object({ decisionId: id }).strict(),
   decisions: z.object({}).strict(),
   workItems: z.object({}).strict(),
+  teamAnalytics: z.object({}).strict(),
+  requestAssessment: z
+    .object({
+      accountId: z.string().min(1).max(128),
+      skills: z.array(z.object({ skillName: z.string().min(1).max(200), category: z.string().max(60).optional(), requiredLevel: z.number().int().min(0).max(100).optional() }).strict()).min(1).max(5),
+      title: z.string().max(300).optional(),
+      context: z.string().max(2000).optional(),
+      requestId,
+    })
+    .strict(),
+  assessments: z.object({}).strict(),
+  getAssessment: z.object({ assessmentId: uuid }).strict(),
+  submitAssessment: z
+    .object({ assessmentId: uuid, answers: z.record(z.string().min(1).max(200), z.number().int().min(0).max(3)).refine((a) => Object.keys(a).length <= 60, 'Too many answers') })
+    .strict(),
+  startLearningPath: z
+    .object({
+      accountId: z.string().min(1).max(128),
+      skillName: z.string().min(1).max(200),
+      category: z.string().max(60).optional(),
+      currentCompetency: z.number().int().min(0).max(100),
+      targetCompetency: z.number().int().min(1).max(100),
+      priority: z.enum(['critical', 'high', 'medium', 'low']).optional(),
+      context: z.string().max(2000).optional(),
+      rootProblem: z.string().max(1000).optional(),
+      requestId,
+    })
+    .strict()
+    .refine((v) => v.targetCompetency > v.currentCompetency, { message: 'The target must be above the current level', path: ['targetCompetency'] }),
+  learningPaths: z.object({}).strict(),
+  getLearningPath: z.object({ pathId: uuid }).strict(),
+  setLearningProgress: z.object({ pathId: uuid, completedNodes: z.array(z.number().int().min(1).max(50)).max(50) }).strict(),
   activity: z.object({ limit: z.number().int().min(1).max(200).optional() }).strict(),
 } as const;
 

@@ -56,12 +56,16 @@ class Settings(BaseSettings):
 
     GITHUB_READ_TOKEN: Optional[str] = None
 
-    LLM_PROVIDER: Literal["ollama", "openai", "fixture"] = "ollama"
+    LLM_PROVIDER: Literal["ollama", "openai", "gemini", "fixture"] = "ollama"
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBED_MODEL: Optional[str] = None
     OPENAI_TIMEOUT_SECONDS: int = 120
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_EMBED_MODEL: Optional[str] = "gemini-embedding-001"
 
     FORGE_ENABLED: bool = False
     FORGE_APP_ID: Optional[str] = None
@@ -69,6 +73,22 @@ class Settings(BaseSettings):
     FORGE_JWKS_URL: str = "https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json"
     FORGE_LOCAL_JWKS_FILE: Optional[Path] = None
     EXPOSE_LEGACY_API: bool = True
+
+    @property
+    def hosted_api_key(self) -> Optional[str]:
+        return self.GEMINI_API_KEY if self.LLM_PROVIDER == "gemini" else self.OPENAI_API_KEY
+
+    @property
+    def hosted_base_url(self) -> str:
+        return self.GEMINI_BASE_URL if self.LLM_PROVIDER == "gemini" else self.OPENAI_BASE_URL
+
+    @property
+    def hosted_model(self) -> str:
+        return self.GEMINI_MODEL if self.LLM_PROVIDER == "gemini" else self.OPENAI_MODEL
+
+    @property
+    def hosted_embed_model(self) -> Optional[str]:
+        return self.GEMINI_EMBED_MODEL if self.LLM_PROVIDER == "gemini" else self.OPENAI_EMBED_MODEL
 
     @property
     def is_production(self) -> bool:
@@ -88,6 +108,8 @@ class Settings(BaseSettings):
             problems.append("EXPOSE_LEGACY_API must be false when the Forge API is public")
         if self.LLM_PROVIDER == "openai" and not self.OPENAI_API_KEY:
             problems.append("OPENAI_API_KEY is required for LLM_PROVIDER=openai")
+        if self.LLM_PROVIDER == "gemini" and not self.GEMINI_API_KEY:
+            problems.append("GEMINI_API_KEY is required for LLM_PROVIDER=gemini")
         if problems:
             raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
 

@@ -10,17 +10,25 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { dispatch } from '../src/app/resolvers';
 import type { Ctx } from '../src/app/workflow';
-import { LOCAL_DIR, localWorkflow, PROJECT_KEY } from './local';
+import { accountContext, LOCAL_DIR, localWorkflow, PROJECT_KEY } from './local';
 
 const runDir = join(LOCAL_DIR, `e2e-${Date.now()}`);
 mkdirSync(runDir, { recursive: true });
-const { workflow, jira } = localWorkflow(runDir);
-const pm: Ctx = { projectKey: PROJECT_KEY, accountId: 'mock-asha' };
 const runTag = Date.now().toString(36);
+const { workflow, jira } = localWorkflow(runDir, `ari:cloud:ecosystem::installation/e2e-${runTag}`);
+const pm: Ctx = { projectKey: PROJECT_KEY, accountId: 'mock-asha' };
 const steps: Array<{ step: string; detail: string }> = [];
 
-async function call<T = any>(name: string, payload: unknown = {}): Promise<T> {
-  const result = await dispatch(workflow, name, pm, payload);
+const asha: Ctx = { projectKey: PROJECT_KEY, accountId: 'mock-asha' };
+const ben: Ctx = { projectKey: PROJECT_KEY, accountId: 'mock-ben' };
+const chen: Ctx = { projectKey: PROJECT_KEY, accountId: 'mock-chen' };
+
+async function attempt(name: string, payload: unknown, as: Ctx = pm) {
+  return accountContext.run(as.accountId, () => dispatch(workflow, name, as, payload));
+}
+
+async function call<T = any>(name: string, payload: unknown = {}, as: Ctx = pm): Promise<T> {
+  const result = await attempt(name, payload, as);
   if (!result.ok) throw new Error(`${name} failed: ${result.error.code} ${result.error.message}`);
   return result.data as T;
 }
@@ -123,6 +131,50 @@ async function main() {
   assert(property?.analysisId === started.analysis.id && property?.reportId === view.analysis.reportId, 'issue property ids mismatch');
   assert(log.some((a: any) => a.type === 'jira.change_request_created' && a.refs.issueKey === decision.jira.issueKey), 'activity missing CR');
   ok('15 activity log + IDs', `${log.length} events; ${decision.jira.issueKey} -> analysis ${property.analysisId}, report ${property.reportId}, plan ${property.scenarioId}; team ${team.length}`);
+
+  const assessment = await call('requestAssessment', {
+    accountId: 'mock-asha',
+    skills: [{ skillName: 'Payment Systems', requiredLevel: 80 }],
+    context: 'Payment gateway change',
+    requestId: `e2e-assess-${runTag}`,
+  }, chen);
+  const readyAssessment = await poll(() => call('getAssessment', { assessmentId: assessment.id }, chen), (a: any) => a.status !== 'generating', 'question generation');
+  assert(readyAssessment.status === 'ready', `assessment ${readyAssessment.status}: ${readyAssessment.error_message}`);
+  const asAsha = await call('getAssessment', { assessmentId: assessment.id }, asha);
+  assert(asAsha.questions.length === 5 && asAsha.questions.every((q: any) => q.correct_index === undefined && q.explanation === undefined), 'learner view leaks the answer key');
+  assert(!(await call('getAssessment', { assessmentId: assessment.id }, chen)).questions, 'questions visible to someone else');
+  const answers = Object.fromEntries(asAsha.questions.map((q: any) => [q.id, 0]));
+  const forbidden = await attempt('submitAssessment', { assessmentId: assessment.id, answers }, chen);
+  assert(!forbidden.ok && forbidden.error.code.endsWith('not_your_record'), `requester could submit for someone else: ${JSON.stringify(forbidden)}`);
+  const taken = await call('submitAssessment', { assessmentId: assessment.id, answers }, asha);
+  const scored = taken.result.skills[0];
+  ok('16 assessment (generate, take, score)', `${scored.skill_name}: ${scored.competency}/100 (${scored.correct}/${scored.questions} correct), answer key hidden, requester cannot submit for Asha`);
+
+  const second = await call('startAnalysis', { incomingText: 'Add a payment gateway with credit cards and refunds.', label: 'Gateway follow-up', requestId: `e2e-analysis2-${runTag}` });
+  const secondView = await poll(() => call('advanceAnalysis', { analysisId: second.analysis.id }), (v: any) => v.analysis.status !== 'running', 'second analysis');
+  const payment = secondView.capability?.coverage.skills.find((s: any) => s.name === 'Payment Systems');
+  assert(payment?.evidence_sources.includes('quiz_assessment'), `assessment not reflected: ${JSON.stringify(payment?.evidence_sources)}`);
+  ok('17 gap dashboard uses the result', `Payment Systems best ${payment.best_competency} from ${payment.evidence_sources.join(' + ')}, priority ${payment.priority}; ${secondView.capability.coverage.categories.length} categories`);
+
+  const analytics = await call('teamAnalytics');
+  assert(analytics.heatmap.some((r: any) => r.name === 'Payment Systems') && analytics.distribution.length === 5, 'analytics missing data');
+  ok('18 team analytics', `${analytics.evidence_points} data points; critical gaps: ${analytics.critical_gaps.map((c: any) => `${c.skill} (${c.kind})`).join(', ') || 'none'}`);
+
+  const path = await call('startLearningPath', { accountId: 'mock-ben', skillName: 'Financial Regulations', category: 'domain_knowledge', currentCompetency: 20, targetCompetency: 75, context: 'Payment change', requestId: `e2e-path-${runTag}` });
+  const ready = await poll(() => call('getLearningPath', { pathId: path.id }), (p: any) => p.status !== 'queued' && p.status !== 'processing', 'learning path');
+  assert(ready.status === 'completed' && ready.path.nodes.length >= 3, `path ${ready.status}: ${ready.error_message}`);
+  const blocked = await attempt('setLearningProgress', { pathId: path.id, completedNodes: [1] }, asha);
+  assert(!blocked.ok, "another team member could tick off Ben's steps");
+  const progressed = await call('setLearningProgress', { pathId: path.id, completedNodes: [1, 2] }, ben);
+  assert(progressed.progress_percent > 0 && progressed.projected_competency > 20, 'progress not reflected');
+  ok('19 learning path', `${ready.path.nodes.length} steps (${ready.source}); Ben at ${progressed.progress_percent}% -> projected ${progressed.projected_competency}; only Ben can tick steps`);
+
+  const financial = secondView.capability.coverage.skills.find((s: any) => /Financial/.test(s.name));
+  if (financial) {
+    const applied = await call('updateAssumptions', { analysisId: second.analysis.id, assumptions: { skillOverrides: { [financial.skill_key]: 75 } } });
+    const outcome = applied.outputs.scenarios[0].skills.outcomes.find((o: any) => o.skillKey === financial.skill_key);
+    ok('20 learning path feeds What-If', `${financial.name} assumed 75 -> Plan A outcome ${outcome.outcome}`);
+  }
 
   console.log(`\nAll ${steps.length} steps passed. Data: ${runDir}`);
 }

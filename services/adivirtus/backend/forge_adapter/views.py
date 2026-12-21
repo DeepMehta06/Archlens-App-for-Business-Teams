@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from forge_adapter import services
 from forge_adapter.authentication import ForgeInvocationAuthentication
-from forge_adapter.models import CapabilityJob, MemberSkillRating, TeamMember
+from forge_adapter.models import CapabilityJob, MemberSkillAssessment, MemberSkillRating, TeamMember
 
 logger = logging.getLogger(__name__)
 IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{8,200}$")
@@ -176,6 +176,11 @@ def list_team_members(request):
         ratings.setdefault(r.account_id, []).append(
             {"skill_id": r.skill_id, "skill_name": r.skill_name, "competency": r.competency, "source": r.source,
              "level": services.competency_label(r.competency), "updated_at": r.updated_at.isoformat()}
+        )
+    for a in MemberSkillAssessment.objects.filter(installation_id=installation).order_by("skill_name"):
+        ratings.setdefault(a.account_id, []).append(
+            {"skill_id": a.skill_id, "skill_name": a.skill_name, "competency": a.competency, "source": "quiz_assessment",
+             "level": services.competency_label(a.competency), "updated_at": a.assessed_at.isoformat()}
         )
     return Response(
         [

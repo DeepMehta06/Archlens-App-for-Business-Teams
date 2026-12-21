@@ -2,3 +2,6 @@
 
 PyJWT[crypto]>=2.9.0
 gunicorn>=22.0.0
+
+# imported by personalized_learning.utils.llm_utils (the ADDIE prompt builders); missing from requirements.txt upstream
+langchain-openai==0.1.25

@@ -20,7 +20,7 @@ def _llm() -> OllamaClient:
     from app.config import get_settings
 
     provider = get_settings().LLM_PROVIDER
-    if provider == "openai":
+    if provider in ("openai", "gemini"):
         from app.services.openai_client import OpenAIClient
 
         return OpenAIClient()

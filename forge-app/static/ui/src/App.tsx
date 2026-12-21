@@ -3,7 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { ErrorBox, Loading } from '@/components/common';
 import { api, isLocal, localContext, setLocalAccount } from '@/lib/api';
-import { AppContext, useAnalysisView } from '@/lib/analysis';
+import { AppContext, useAnalysisView, type Intent } from '@/lib/analysis';
 import { useAsync } from '@/lib/hooks';
 import { Analysis } from '@/tabs/Analysis';
 import { Impact } from '@/tabs/Impact';
@@ -12,12 +12,18 @@ import { ConnectCard, Overview } from '@/tabs/Overview';
 import { Scope } from '@/tabs/Scope';
 import { Simulator } from '@/tabs/Simulator';
 import { Team } from '@/tabs/Team';
+import { Analytics } from '@/tabs/Analytics';
+import { Assessments } from '@/tabs/Assessments';
+import { Learning } from '@/tabs/Learning';
 
 const TABS: Array<[string, string]> = [
   ['overview', 'Overview'],
   ['scope', 'Scope Baseline'],
   ['analysis', 'Change Analysis'],
   ['team', 'Team Capabilities'],
+  ['analytics', 'Team Analytics'],
+  ['assessments', 'Assessments'],
+  ['learning', 'Close the Gap'],
   ['impact', 'Delivery Impact'],
   ['simulator', 'What-If Simulator'],
   ['work', 'Jira Work Items'],
@@ -31,6 +37,7 @@ export default function App() {
   const [users, setUsers] = useState<Array<{ accountId: string; displayName: string }>>([]);
   const [account, setAccount] = useState('');
   const [epoch, setEpoch] = useState(0);
+  const [intent, setIntent] = useState<Intent | null>(null);
   const overview = useAsync(() => api('overview'), [epoch]);
   const { view, error: viewError, loading: viewLoading, setView, reload } = useAnalysisView(analysisId);
 
@@ -55,8 +62,10 @@ export default function App() {
       reloadView: reload,
       goTab: setTab,
       refreshOverview: overview.reload,
+      intent,
+      setIntent,
     }),
-    [analysisId, view, viewError, viewLoading, setView, reload, overview.reload],
+    [intent, analysisId, view, viewError, viewLoading, setView, reload, overview.reload],
   );
 
   const data = overview.data;
@@ -111,6 +120,9 @@ export default function App() {
               <TabsContent value="scope"><Scope project={data.project} onChanged={overview.reload} /></TabsContent>
               <TabsContent value="analysis"><Analysis baselineVersion={latestVersion} /></TabsContent>
               <TabsContent value="team"><Team /></TabsContent>
+              <TabsContent value="analytics"><Analytics /></TabsContent>
+              <TabsContent value="assessments"><Assessments /></TabsContent>
+              <TabsContent value="learning"><Learning /></TabsContent>
               <TabsContent value="impact"><Impact /></TabsContent>
               <TabsContent value="simulator"><Simulator /></TabsContent>
               <TabsContent value="work"><WorkItems affectedKeys={affectedKeys} /></TabsContent>

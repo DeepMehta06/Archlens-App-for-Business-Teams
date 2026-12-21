@@ -11,7 +11,7 @@ New here: aggregation across requirements and across team members, and an explic
 """
 from typing import Any, Optional
 
-from forge_adapter.models import MemberSkillRating, TeamMember
+from forge_adapter.models import MemberSkillAssessment, MemberSkillRating, TeamMember
 
 CATEGORIES = ("technical_skills", "soft_skills", "domain_knowledge", "standard_operating_procedures")
 ADIVIRTUS_GAP_THRESHOLD = 70
@@ -119,6 +119,13 @@ def member_evidence(installation_id: str, member: TeamMember) -> dict[str, dict]
     from skill_matrix.gap_analysis import calculate_updated_score
 
     assessed = _assessed_scores(installation_id, member)
+    details: dict[str, dict] = {}
+    sources_for_assessed: dict[str, str] = {key: "adivirtus_assessment" for key in assessed}
+    for row in MemberSkillAssessment.objects.filter(installation_id=installation_id, account_id=member.account_id):
+        key = _skill_key({"name": row.skill_name})
+        assessed[key] = row.competency
+        details[key] = row.details
+        sources_for_assessed[key] = "quiz_assessment"
     ratings = {
         _skill_key({"name": r.skill_name}): r.competency
         for r in MemberSkillRating.objects.filter(installation_id=installation_id, account_id=member.account_id)
@@ -128,13 +135,52 @@ def member_evidence(installation_id: str, member: TeamMember) -> dict[str, dict]
         if key in assessed and key in ratings:
             evidence[key] = {
                 "competency": calculate_updated_score(assessed[key], ratings[key]),
-                "sources": ["adivirtus_assessment", "manager_rating"],
+                "sources": [sources_for_assessed[key], "manager_rating"],
             }
         elif key in assessed:
-            evidence[key] = {"competency": assessed[key], "sources": ["adivirtus_assessment"]}
+            evidence[key] = {"competency": assessed[key], "sources": [sources_for_assessed[key]]}
         else:
             evidence[key] = {"competency": ratings[key], "sources": ["manager_rating"]}
+        if key in details:
+            evidence[key]["details"] = details[key]
     return evidence
+
+
+def priority_for(status: str, gap: Optional[int], requirement_count: int) -> str:
+    """Documented rule, not a model output: how urgently a required skill needs attention.
+    critical: missing, or a gap of 50+ points; high: gap of 30+, or a gap needed by 2+ changes;
+    medium: any other shortfall; none: covered; unknown: nobody has been assessed."""
+    if status == "unassessed":
+        return "unknown"
+    if status == "covered":
+        return "none"
+    if status == "missing" or (gap or 0) >= 50:
+        return "critical"
+    if (gap or 0) >= 30 or requirement_count >= 2:
+        return "high"
+    return "medium"
+
+
+def category_summary(skills: list[dict]) -> list[dict]:
+    """One card per AdiVirtus skill category, as in the original gap dashboard."""
+    out = []
+    for category in CATEGORIES:
+        items = [s for s in skills if s["category"] == category]
+        if not items:
+            continue
+        assessed = [s for s in items if s["best_competency"] is not None]
+        out.append(
+            {
+                "category": category,
+                "skills": len(items),
+                "covered": sum(1 for s in items if s["status"] == "covered"),
+                "gaps": sum(1 for s in items if s["status"] in ("gap", "missing", "below_target")),
+                "unassessed": len(items) - len(assessed),
+                "average_required": round(sum(s["required_level"] for s in items) / len(items)),
+                "average_best": round(sum(s["best_competency"] for s in assessed) / len(assessed)) if assessed else None,
+            }
+        )
+    return out
 
 
 def team_coverage(installation_id: str, required: list[dict], account_ids: list[str]) -> dict:
@@ -149,26 +195,30 @@ def team_coverage(installation_id: str, required: list[dict], account_ids: list[
         matrix: dict[str, list] = {c: [] for c in CATEGORIES}
         for skill in required:
             if skill["skill_key"] in evidence:
-                matrix[skill["category"]].append(
-                    {
-                        "id": skill["skill_id"],
-                        "name": skill["name"],
-                        "competency": evidence[skill["skill_key"]]["competency"],
-                    }
-                )
+                entry = {
+                    "id": skill["skill_id"],
+                    "name": skill["name"],
+                    "competency": evidence[skill["skill_key"]]["competency"],
+                }
+                if evidence[skill["skill_key"]].get("details"):
+                    entry["assessment_details"] = evidence[skill["skill_key"]]["details"]
+                matrix[skill["category"]].append(entry)
         dashboard = generate_skill_gap_dashboard(matrix, ideal_skill_matrix=ideal) if any(matrix.values()) else None
         gaps = []
         if dashboard:
             for bucket in ("technical_skill_gaps", "soft_skill_gaps", "domain_knowledge_gaps", "sop_skill_gaps"):
-                gaps.extend(
-                    {
-                        "skill": g["name"],
-                        "competency": g["competency"],
-                        "required_level": g["competency_level"],
-                        "gap": g["gap_percentage"],
-                    }
-                    for g in dashboard[bucket]
-                )
+                for g in dashboard[bucket]:
+                    gaps.append(
+                        {
+                            "skill": g["name"],
+                            "competency": g["competency"],
+                            "required_level": g["competency_level"],
+                            "gap": g["gap_percentage"],
+                            "root_problem": None if str(g.get("root_problem") or "").startswith("Assessment not completed") else g.get("root_problem"),
+                            "evidence": g.get("evidence") or None,
+                            "business_impact": g.get("business_impact") or None,
+                        }
+                    )
         for skill in required:
             if skill["skill_key"] not in evidence:
                 continue
@@ -188,9 +238,22 @@ def team_coverage(installation_id: str, required: list[dict], account_ids: list[
                 "assessed_skills": len([s for s in required if s["skill_key"] in evidence]),
                 "adivirtus_gaps": gaps,
                 "average_competency": dashboard["summary"]["average_competency"] if dashboard else None,
+                "skills": {
+                    s["skill_key"]: {"competency": evidence[s["skill_key"]]["competency"], "sources": evidence[s["skill_key"]]["sources"]}
+                    for s in required
+                    if s["skill_key"] in evidence
+                },
             }
         )
     unknown_members = sorted(set(account_ids) - {m.account_id for m in members})
+    insights: dict[str, dict] = {}
+    for report in member_reports:
+        for gap in report["adivirtus_gaps"]:
+            entry = insights.setdefault(_skill_key({"name": gap["skill"]}), {"root_problems": [], "business_impact": None})
+            if gap.get("root_problem"):
+                entry["root_problems"].append({"member": report["display_name"], "text": gap["root_problem"], "evidence": gap.get("evidence")})
+            if gap.get("business_impact") and not entry["business_impact"]:
+                entry["business_impact"] = gap["business_impact"]
     skills = []
     for skill in required:
         top: Optional[dict] = best.get(skill["skill_key"])
@@ -214,12 +277,17 @@ def team_coverage(installation_id: str, required: list[dict], account_ids: list[
                 "evidence_sources": top["sources"] if top else [],
                 "gap": max(0, skill["required_level"] - top["competency"]) if top else None,
                 "specialist_recommended": status in ("gap", "missing") and skill["category"] == "domain_knowledge",
+                "priority": priority_for(status, max(0, skill["required_level"] - top["competency"]) if top else None, len(skill["required_by"])),
+                "root_problems": insights.get(skill["skill_key"], {}).get("root_problems", []),
+                "business_impact": insights.get(skill["skill_key"], {}).get("business_impact"),
+                "descriptions": skill.get("descriptions", [])[:2],
             }
         )
     counts = {s: sum(1 for k in skills if k["status"] == s) for s in ("covered", "below_target", "gap", "missing", "unassessed")}
     assessed = len(skills) - counts["unassessed"]
     return {
         "skills": skills,
+        "categories": category_summary(skills),
         "members": member_reports,
         "unknown_members": unknown_members,
         "summary": {

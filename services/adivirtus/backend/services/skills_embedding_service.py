@@ -47,9 +47,13 @@ class SkillsEmbeddingService:
         text_content = " | ".join(text_parts)
         
         try:
+            options = {}
+            if os.getenv("ADIVIRTUS_EMBED_DIMENSIONS"):
+                options["dimensions"] = int(os.getenv("ADIVIRTUS_EMBED_DIMENSIONS"))
             response = self.openai_client.embeddings.create(
                 input=text_content,
-                model="text-embedding-ada-002"
+                model=os.getenv("ADIVIRTUS_EMBED_MODEL", "text-embedding-ada-002"),
+                **options,
             )
             
             embedding = response.data[0].embedding

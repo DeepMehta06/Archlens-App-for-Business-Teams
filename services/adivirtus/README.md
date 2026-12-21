@@ -394,7 +394,3 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/chat/sessions/
 - **ESLint**: Code linting with custom rules
 - **Prettier**: Consistent code formatting
 - **Testing**: Unit and integration tests required
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details. 

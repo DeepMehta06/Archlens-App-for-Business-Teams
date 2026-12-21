@@ -15,6 +15,8 @@ export const actionSchemas = {
   analyzeScopeChange: z.object({ projectKey, incomingText: z.string().min(1).max(20_000), requestId: z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/).optional() }),
   getChangeAnalysis: z.object({ projectKey, analysisId: z.string().min(1).max(120) }),
   getTeamCapability: z.object({ projectKey, analysisId: z.string().min(1).max(120) }),
+  getTeamAnalytics: z.object({ projectKey }),
+  getLearningPlans: z.object({ projectKey }),
 };
 
 export async function getScopeBaseline(wf: Workflow, ctx: Ctx) {
@@ -73,7 +75,49 @@ export async function getTeamCapability(wf: Workflow, ctx: Ctx, analysisId: stri
   return {
     analysisId,
     summary: view.capability.coverage.summary,
-    skills: view.capability.coverage.skills.map((s) => ({ skill: s.name, requiredLevel: s.required_level, status: s.status, bestCompetency: s.best_competency, bestMember: s.best_member?.display_name ?? null, requiredBy: s.required_by })),
+    skills: view.capability.coverage.skills.map((s) => ({
+      skill: s.name,
+      category: s.category,
+      requiredLevel: s.required_level,
+      status: s.status,
+      priority: s.priority ?? null,
+      bestCompetency: s.best_competency,
+      bestMember: s.best_member?.display_name ?? null,
+      requiredBy: s.required_by,
+      rootProblems: (s.root_problems ?? []).map((r) => `${r.member}: ${r.text}`),
+      businessImpact: s.business_impact ?? null,
+    })),
     note: 'unassessed means nobody on the team has an AdiVirtus assessment or manager rating for that skill; it is unknown, not zero.',
+  };
+}
+
+export async function getTeamAnalytics(wf: Workflow, ctx: Ctx) {
+  const a = await wf.teamAnalytics(ctx);
+  return {
+    gapThreshold: a.gap_threshold,
+    evidencePoints: a.evidence_points,
+    membersWithoutEvidence: a.without_evidence,
+    distribution: a.distribution,
+    criticalGaps: a.critical_gaps.map((c) => ({ kind: c.kind, skill: c.skill, best: c.best, detail: c.detail })),
+    categories: a.categories,
+    note: 'Built only from recorded assessments and manager ratings. Skills nobody has evidence for are not listed, and members without evidence are named above; absence of data is not a zero.',
+  };
+}
+
+export async function getLearningPlans(wf: Workflow, ctx: Ctx) {
+  const { paths } = await wf.learningPaths(ctx);
+  return {
+    plans: paths.map((p) => ({
+      skill: p.skill_name,
+      accountId: p.account_id,
+      status: p.status,
+      from: p.current_competency,
+      to: p.target_competency,
+      steps: p.path?.nodes.length ?? 0,
+      completedSteps: p.completed_nodes.length,
+      projectedCompetency: p.projected_competency,
+      generatedBy: p.source ?? null,
+    })),
+    note: 'projectedCompetency is a projection from completed steps, not a measured score. Only a new assessment measures real progress.',
   };
 }

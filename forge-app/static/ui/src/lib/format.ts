@@ -25,3 +25,27 @@ export const skillStatusVariant = (s: string): 'verified' | 'caution' | 'danger'
 export const changeTypeLabel: Record<string, string> = { addition: 'New requirement', modification: 'Modification', ambiguous: 'Needs clarification', unchanged: 'Already in scope' };
 export const changeTypeVariant = (t: string): 'info' | 'caution' | 'danger' | 'verified' | 'outline' =>
   t === 'addition' ? 'info' : t === 'modification' ? 'caution' : t === 'ambiguous' ? 'danger' : t === 'unchanged' ? 'verified' : 'outline';
+
+export const categoryLabel: Record<string, string> = {
+  technical_skills: 'Technical',
+  soft_skills: 'Soft skills',
+  domain_knowledge: 'Domain knowledge',
+  standard_operating_procedures: 'Procedures',
+  uncategorised: 'Other',
+};
+
+export const priorityLabel: Record<string, string> = { critical: 'Critical', high: 'High', medium: 'Medium', none: 'No gap', unknown: 'Unknown' };
+export const priorityVariant = (p: string | undefined): 'danger' | 'caution' | 'info' | 'verified' | 'outline' =>
+  p === 'critical' ? 'danger' : p === 'high' ? 'caution' : p === 'medium' ? 'info' : p === 'none' ? 'verified' : 'outline';
+
+export const sourceLabel: Record<string, string> = {
+  manager_rating: 'Manager rating',
+  quiz_assessment: 'Assessment',
+  adivirtus_assessment: 'AdiVirtus assessment',
+};
+
+export const levelFor = (n: number) => (n >= 80 ? 'Expert' : n >= 60 ? 'Advanced' : n >= 40 ? 'Intermediate' : n >= 20 ? 'Basic' : 'Novice');
+
+/** Colour for a 0-100 competency, shared by bars and the heatmap. */
+export const competencyTone = (n: number | null): string =>
+  n === null ? 'bg-muted text-muted-foreground' : n >= 80 ? 'bg-verified text-white' : n >= 70 ? 'bg-verified-soft text-verified' : n >= 40 ? 'bg-caution-soft text-caution' : 'bg-danger-soft text-danger';

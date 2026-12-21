@@ -5,14 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Empty, ErrorBox, Loading, Section } from '@/components/common';
 import { api } from '@/lib/api';
-import { useApp } from '@/lib/analysis';
-import { skillStatusLabel, skillStatusVariant } from '@/lib/format';
+import { levelFor, sourceLabel } from '@/lib/format';
+import { GapDashboard } from './GapDashboard';
 import { errorMessage, useAsync } from '@/lib/hooks';
 
-const levelFor = (n: number) => (n >= 80 ? 'Expert' : n >= 60 ? 'Advanced' : n >= 40 ? 'Intermediate' : n >= 20 ? 'Basic' : 'Novice');
-
 export function Team() {
-  const { view } = useApp();
   const team = useAsync(() => api('team'), []);
   const taxonomy = useAsync(() => api<any[]>('taxonomy').catch(() => []), []);
   const [selected, setSelected] = useState<string[]>([]);
@@ -41,10 +38,10 @@ export function Team() {
   const data = team.data;
   const members: any[] = data.members;
   const dirty = JSON.stringify([...selected].sort()) !== JSON.stringify([...data.teamAccountIds].sort());
-  const coverage = view?.capability?.coverage;
 
   return (
     <div>
+      <GapDashboard />
       {!data.capabilityServiceAvailable && (
         <div className="mb-4"><ErrorBox error="The capability service (AdiVirtus) could not be reached. You can still pick the team, but ratings cannot be shown or saved until it is back." onRetry={team.reload} /></div>
       )}
@@ -89,36 +86,6 @@ export function Team() {
         )}
       </Section>
 
-      <Section title="Coverage for the selected change" hint={view ? `From analysis "${view.analysis.incomingLabel ?? view.analysis.id}"` : undefined}>
-        {!coverage ? (
-          <Empty title="No capability analysis selected">Run or open an analysis on the Change Analysis tab. If the change adds no new scope, no skills are needed.</Empty>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2">Skill</th>
-                  <th className="px-3 py-2">Required</th>
-                  <th className="px-3 py-2">Best on team</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Needed by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {coverage.skills.map((s: any) => (
-                  <tr key={s.skill_key} className="border-t">
-                    <td className="px-3 py-2 font-medium">{s.name}<div className="text-xs font-normal text-muted-foreground">{s.category}</div></td>
-                    <td className="px-3 py-2">{s.required_level}</td>
-                    <td className="px-3 py-2">{s.best_competency === null ? 'Unknown' : `${s.best_competency} (${s.best_level}) · ${s.best_member?.display_name ?? ''}`}</td>
-                    <td className="px-3 py-2"><Badge variant={skillStatusVariant(s.status)}>{skillStatusLabel[s.status]}</Badge></td>
-                    <td className="px-3 py-2 font-mono-id text-xs">{s.required_by.join(', ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
     </div>
   );
 }
@@ -150,7 +117,7 @@ function MemberCard({ accountId, name, member, taxonomy, disabled, onSaved }: { 
       <div className="mb-3 flex flex-wrap gap-1.5">
         {(member?.skills ?? []).length === 0 && <span className="text-sm text-muted-foreground">No skills rated yet.</span>}
         {(member?.skills ?? []).map((s: any) => (
-          <Badge key={s.skill_id} variant="outline" title={`source: ${s.source}`}>{s.skill_name} · {s.competency} ({s.level})</Badge>
+          <Badge key={`${s.skill_id}:${s.source}`} variant="outline">{s.skill_name} · {s.competency} ({s.level}) · {sourceLabel[s.source] ?? s.source}</Badge>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-2">

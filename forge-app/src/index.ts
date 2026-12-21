@@ -3,7 +3,7 @@ import Resolver from '@forge/resolver';
 import { ForgeJira } from './adapters/forge/jira';
 import { ForgeStorage } from './adapters/forge/storage';
 import { ForgeRemoteTransport } from './adapters/forge/transport';
-import { actionSchemas, analyzeScopeChange, getChangeAnalysis, getScopeBaseline, getTeamCapability } from './app/actions';
+import { actionSchemas, analyzeScopeChange, getChangeAnalysis, getLearningPlans, getScopeBaseline, getTeamAnalytics, getTeamCapability } from './app/actions';
 import { buildWorkflow } from './app/container';
 import { dispatch, handlerNames, toError } from './app/resolvers';
 import type { Ctx, Workflow } from './app/workflow';
@@ -56,3 +56,9 @@ export const rovoGetChangeAnalysis = (payload: any, context: any) =>
 
 export const rovoGetTeamCapability = (payload: any, context: any) =>
   runAction('getTeamCapability', payload, context, (ctx, input) => getTeamCapability(wf(), ctx, input.analysisId));
+
+export const rovoGetTeamAnalytics = (payload: any, context: any) =>
+  runAction('getTeamAnalytics', payload, context, (ctx) => getTeamAnalytics(wf(), ctx));
+
+export const rovoGetLearningPlans = (payload: any, context: any) =>
+  runAction('getLearningPlans', payload, context, (ctx) => getLearningPlans(wf(), ctx));

@@ -602,6 +602,99 @@ export class Workflow {
     return { issues, issueTypes: issueTypes.filter((t) => !t.subtask), requirementLinks: project.requirementLinks, fetchedAt: this.now() };
   }
 
+  private async teamMemberGuard(ctx: Ctx, accountId: string): Promise<ProjectRecord> {
+    const project = await this.requireProject(ctx);
+    if (!project.teamAccountIds.includes(accountId)) throw new WorkflowError('not_team_member', 'Add this person to the team first.', 409);
+    return project;
+  }
+
+  async teamAnalytics(ctx: Ctx) {
+    const project = await this.requireProject(ctx);
+    return this.deps.adivirtus.teamAnalytics(project.teamAccountIds);
+  }
+
+  async requestAssessment(
+    ctx: Ctx,
+    input: { accountId: string; skills: Array<{ skillName: string; category?: string; requiredLevel?: number }>; title?: string; context?: string; requestId: string },
+  ) {
+    await this.teamMemberGuard(ctx, input.accountId);
+    const result = await this.deps.adivirtus.createAssessment(
+      {
+        account_id: input.accountId,
+        title: input.title,
+        context: input.context,
+        skills: input.skills.map((s) => ({ skill_name: s.skillName, category: s.category, required_level: s.requiredLevel })),
+      },
+      `asm-${digest(ctx.projectKey, input.requestId)}`,
+    );
+    if (!result.replayed) {
+      await this.log(ctx, 'assessment.requested', `Requested an assessment on ${input.skills.map((s) => s.skillName).join(', ')}`, { assessmentId: result.assessment.id, accountId: input.accountId });
+    }
+    return result.assessment;
+  }
+
+  async assessments(ctx: Ctx) {
+    const project = await this.requireProject(ctx);
+    const all = await this.deps.adivirtus.listAssessments();
+    return { me: ctx.accountId, assessments: all.filter((a) => project.teamAccountIds.includes(a.account_id)) };
+  }
+
+  async getAssessment(ctx: Ctx, id: string) {
+    const project = await this.requireProject(ctx);
+    const assessment = await this.deps.adivirtus.getAssessment(id);
+    if (!project.teamAccountIds.includes(assessment.account_id)) throw new WorkflowError('assessment_not_found', 'Assessment not found.', 404);
+    return assessment;
+  }
+
+  async submitAssessment(ctx: Ctx, id: string, answers: Record<string, number>) {
+    await this.getAssessment(ctx, id);
+    const result = await this.deps.adivirtus.submitAssessment(id, answers);
+    if (!result.replayed) await this.log(ctx, 'assessment.completed', `Completed an assessment on ${result.assessment.skills.map((s) => s.skill_name).join(', ')}`, { assessmentId: id });
+    return result.assessment;
+  }
+
+  async startLearningPath(
+    ctx: Ctx,
+    input: { accountId: string; skillName: string; category?: string; currentCompetency: number; targetCompetency: number; priority?: string; context?: string; rootProblem?: string; requestId: string },
+  ) {
+    await this.teamMemberGuard(ctx, input.accountId);
+    const result = await this.deps.adivirtus.createLearningPath(
+      {
+        account_id: input.accountId,
+        skill_name: input.skillName,
+        category: input.category,
+        current_competency: input.currentCompetency,
+        target_competency: input.targetCompetency,
+        priority: input.priority,
+        context: input.context,
+        root_problem: input.rootProblem,
+      },
+      `lp-${digest(ctx.projectKey, input.requestId)}`,
+    );
+    if (!result.replayed) await this.log(ctx, 'learning.path_created', `Created a learning path for ${input.skillName}`, { pathId: result.path.id, accountId: input.accountId });
+    return result.path;
+  }
+
+  async learningPaths(ctx: Ctx) {
+    const project = await this.requireProject(ctx);
+    const all = await this.deps.adivirtus.listLearningPaths();
+    return { me: ctx.accountId, paths: all.filter((p) => project.teamAccountIds.includes(p.account_id)) };
+  }
+
+  async getLearningPath(ctx: Ctx, id: string) {
+    const project = await this.requireProject(ctx);
+    const path = await this.deps.adivirtus.getLearningPath(id);
+    if (!project.teamAccountIds.includes(path.account_id)) throw new WorkflowError('path_not_found', 'Learning path not found.', 404);
+    return path;
+  }
+
+  async setLearningProgress(ctx: Ctx, id: string, completedNodes: number[]) {
+    await this.getLearningPath(ctx, id);
+    const path = await this.deps.adivirtus.setLearningProgress(id, completedNodes);
+    await this.log(ctx, 'learning.progress', `Updated learning progress for ${path.skill_name} (${path.progress_percent ?? 0}%)`, { pathId: id });
+    return path;
+  }
+
   async overview(ctx: Ctx) {
     const project = await this.project(ctx);
     if (!project) {

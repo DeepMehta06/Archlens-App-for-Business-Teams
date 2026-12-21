@@ -1300,7 +1300,7 @@ def generate_ideal_skill_matrix(job_description_data: dict, user_id: str, assess
 
         # Use OpenAI directly for better control
         response = client.chat.completions.create(
-            model="gpt-4o",
+            model=os.getenv("ADIVIRTUS_CHAT_MODEL", "gpt-4o"),
             messages=[
                 {
                     "role": "system",
@@ -1312,7 +1312,8 @@ def generate_ideal_skill_matrix(job_description_data: dict, user_id: str, assess
                 }
             ],
             temperature=0.1,  # Low temperature for consistent outputs
-            max_tokens=4000
+            max_tokens=4000,
+            **({"reasoning_effort": os.environ["ADIVIRTUS_REASONING_EFFORT"]} if os.getenv("ADIVIRTUS_REASONING_EFFORT") else {})
         )
 
         # Get and clean the response

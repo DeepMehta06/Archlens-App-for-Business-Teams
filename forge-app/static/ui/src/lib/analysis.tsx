@@ -11,7 +11,13 @@ export interface AnalysisView {
   decisions: DecisionRecord[];
 }
 
+export type Intent =
+  | { type: 'assess'; skills: Array<{ name: string; requiredLevel: number }>; context: string }
+  | { type: 'path'; skill: string; category?: string; current: number; target: number; context: string; accountId?: string };
+
 export interface AppContextValue {
+  intent: Intent | null;
+  setIntent: (intent: Intent | null) => void;
   analysisId: string | null;
   setAnalysisId: (id: string | null) => void;
   view: AnalysisView | null;

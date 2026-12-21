@@ -155,6 +155,65 @@ describe('workflow', () => {
   });
 });
 
+describe('assessments, learning paths and analytics', () => {
+  it('only lets team members be assessed, replays requests, and hides assessments of people outside the team', async () => {
+    const { wf, remotes } = await setup();
+    await baseline(wf);
+    await wf.setTeam(ctx, ['mock-asha']);
+    const input = { accountId: 'mock-asha', skills: [{ skillName: 'Payment Systems', requiredLevel: 80 }], context: 'Payment change', requestId: 'asm-request-1' };
+    await expect(wf.requestAssessment(ctx, { ...input, accountId: 'mock-ben', requestId: 'asm-request-2' })).rejects.toMatchObject({ code: 'not_team_member' });
+    const first = await wf.requestAssessment(ctx, input);
+    const again = await wf.requestAssessment(ctx, input);
+    expect(again.id).toBe(first.id);
+    expect(remotes.callsTo('/assessments').filter((c) => c.method === 'POST')).toHaveLength(2);
+    expect((await wf.assessments(ctx)).assessments).toHaveLength(1);
+    const taken = await wf.submitAssessment(ctx, first.id, { 'q-1': 1 });
+    expect(taken.status).toBe('submitted');
+    expect((await wf.activity(ctx, 20)).filter((a) => a.type === 'assessment.completed')).toHaveLength(1);
+    await wf.setTeam(ctx, []);
+    expect((await wf.assessments(ctx)).assessments).toHaveLength(0);
+    await expect(wf.getAssessment(ctx, first.id)).rejects.toMatchObject({ code: 'assessment_not_found' });
+  });
+
+  it('creates a learning path once per request and tracks progress', async () => {
+    const { wf } = await setup();
+    await baseline(wf);
+    await wf.setTeam(ctx, ['mock-ben']);
+    const input = { accountId: 'mock-ben', skillName: 'Financial Regulations', currentCompetency: 20, targetCompetency: 75, requestId: 'lp-request-1' };
+    const path = await wf.startLearningPath(ctx, input);
+    expect((await wf.startLearningPath(ctx, input)).id).toBe(path.id);
+    expect((await wf.learningPaths(ctx)).paths).toHaveLength(1);
+    const progressed = await wf.setLearningProgress(ctx, path.id, [1]);
+    expect(progressed.completed_nodes).toEqual([1]);
+    await expect(wf.startLearningPath(ctx, { ...input, accountId: 'mock-asha', requestId: 'lp-request-2' })).rejects.toMatchObject({ code: 'not_team_member' });
+  });
+
+  it('validates assessment and learning payloads before they reach the workflow', async () => {
+    const { wf } = await setup();
+    await baseline(wf);
+    const bad = [
+      ['requestAssessment', { accountId: 'x', skills: [], requestId: 'asm-request-9' }],
+      ['submitAssessment', { assessmentId: 'not-a-uuid', answers: {} }],
+      ['submitAssessment', { assessmentId: '00000000-0000-4000-8000-000000000001', answers: { q: 7 } }],
+      ['startLearningPath', { accountId: 'x', skillName: 'S', currentCompetency: 80, targetCompetency: 70, requestId: 'lp-request-9' }],
+      ['setLearningProgress', { pathId: '00000000-0000-4000-9000-000000000001', completedNodes: [0] }],
+    ] as const;
+    for (const [name, payload] of bad) {
+      const result = await dispatch(wf, name, ctx, payload);
+      expect(result.ok, name).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('invalid_input');
+    }
+  });
+
+  it('asks for analytics of the project team only', async () => {
+    const { wf, remotes } = await setup();
+    await baseline(wf);
+    await wf.setTeam(ctx, ['mock-asha', 'mock-ben']);
+    await wf.teamAnalytics(ctx);
+    expect(remotes.callsTo('team-analytics')[0].path).toContain(encodeURIComponent('mock-asha,mock-ben'));
+  });
+});
+
 describe('resolver dispatch', () => {
   it('validates input and requires platform context', async () => {
     const { wf } = await setup();

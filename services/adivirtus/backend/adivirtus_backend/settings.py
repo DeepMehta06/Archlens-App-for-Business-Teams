@@ -190,8 +190,29 @@ FORGE_JOBS_INLINE = os.getenv('FORGE_JOBS_INLINE', 'false').lower() == 'true'
 ADIVIRTUS_FORGE_SERVICE_USER_ID = os.getenv('ADIVIRTUS_FORGE_SERVICE_USER_ID', '00000000-0000-0000-0000-000000000000')
 ADIVIRTUS_LOCAL_BACKENDS = os.getenv('ADIVIRTUS_LOCAL_BACKENDS', 'false').lower() in ('1', 'true')
 
+# Language model provider. AdiVirtus talks to an OpenAI-compatible API; LLM_PROVIDER=gemini points
+# it at Google's OpenAI-compatible Gemini endpoint (free tier). This runs before any AdiVirtus
+# module reads its environment, so the existing code needs no per-call changes.
+LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'openai').lower()
+if LLM_PROVIDER == 'gemini':
+    _gemini_url = os.getenv('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai')
+    if os.getenv('GEMINI_API_KEY'):
+        os.environ['OPENAI_API_KEY'] = os.environ['GEMINI_API_KEY']
+    os.environ['OPENAI_BASE_URL'] = _gemini_url
+    os.environ['OPENAI_API_BASE'] = _gemini_url
+    os.environ.setdefault('ADIVIRTUS_CHAT_MODEL', os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'))
+    os.environ.setdefault('ADIVIRTUS_EMBED_MODEL', os.getenv('GEMINI_EMBED_MODEL', 'gemini-embedding-001'))
+    os.environ.setdefault('ADIVIRTUS_EMBED_DIMENSIONS', '1536')
+    # Gemini's thinking tokens would otherwise count against max_tokens and truncate the JSON
+    os.environ.setdefault('ADIVIRTUS_REASONING_EFFORT', 'none')
+elif LLM_PROVIDER != 'openai':
+    raise RuntimeError('LLM_PROVIDER must be "openai" or "gemini"')
+
 if ADIVIRTUS_ENV == 'production' and (DEBUG or SECRET_KEY.startswith('django-insecure')):
     raise RuntimeError('Unsafe production configuration: set DJANGO_DEBUG=false and DJANGO_SECRET_KEY')
+
+if ADIVIRTUS_ENV == 'production' and not ADIVIRTUS_LOCAL_BACKENDS and not os.getenv('OPENAI_API_KEY'):
+    raise RuntimeError('Unsafe production configuration: set GEMINI_API_KEY (LLM_PROVIDER=gemini) or OPENAI_API_KEY')
 
 if ADIVIRTUS_LOCAL_BACKENDS:
     from forge_adapter.local_backends import install_local_backends

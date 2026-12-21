@@ -46,18 +46,20 @@ export function mintFit(privateKey: KeyObject, input: { appId?: string; installa
   return `${signingInput}.${b64url(sign('RSA-SHA256', Buffer.from(signingInput), privateKey))}`;
 }
 
+type Identity = { installationId?: string; accountId?: string };
+
 export class LocalHttpTransport implements RemoteTransport {
   constructor(
     private readonly baseUrls: { archlens: string; adivirtus: string },
     private readonly privateKey: KeyObject,
-    private readonly identity: { installationId?: string; accountId?: string } = {},
+    private readonly identity: Identity | (() => Identity) = {},
     private readonly timeoutMs = 25_000,
   ) {}
 
   async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      Authorization: `Bearer ${mintFit(this.privateKey, this.identity)}`,
+      Authorization: `Bearer ${mintFit(this.privateKey, typeof this.identity === 'function' ? this.identity() : this.identity)}`,
     };
     if (req.body !== undefined) headers['Content-Type'] = 'application/json';
     if (req.idempotencyKey) headers['Idempotency-Key'] = req.idempotencyKey;

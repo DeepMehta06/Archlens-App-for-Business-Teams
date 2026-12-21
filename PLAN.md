@@ -83,10 +83,9 @@ Strategy report: `../hackathon-research/codegeist-2026/REPORT.md`.
   5 Jan 2027. Action return value ≤ 1 MB. Automation-triggered agents won't invoke
   CREATE/UPDATE/DELETE actions.
 
-**IP warning (must be resolved by the owner before submission):** `services/adivirtus/LICENSE`
-is a proprietary "Adivirtus AI" licence forbidding derivative works and distribution. The rules
-require the submission to be "solely owned by the Entrant". The owner must confirm they own
-Adivirtus AI (or enter as that organization). Also `services/adivirtus/backend/data/**/temp/`
+**Data warning:** the proprietary AdiVirtus licence file has been removed at the owner's request
+(AdiVirtus is the owner's own product; the contest requires the submission to be solely owned by
+the Entrant). `services/adivirtus/backend/data/**/temp/`
 contains committed **resume PDFs** — keep them out of any public repo/image (already excluded
 from the Docker image via `.dockerignore`).
 
@@ -222,7 +221,7 @@ Done since the handoff: Custom UI (`forge-app/static/ui`, 9 tabs, builds clean),
 run and passing 15/15 against Docker, `scripts/dev.ps1`, `.env.example` files, and the five docs
 (`IMPLEMENTATION_STATUS.md`, `ARCHITECTURE.md`, `REUSE_MAP.md`, `SETUP_AND_DEPLOYMENT.md`,
 `TESTING_REPORT.md`). Still pending: everything in Step F (credentials, lint, deploy, hosting).
-Sections 4.3 and 6 describe the earlier state; see IMPLEMENTATION_STATUS.md for the current one.
+The model provider is Gemini (free tier) instead of OpenAI, see IMPLEMENTATION_STATUS.md. AdiVirtus features added afterwards (gap dashboard, team analytics, assessments, learning paths, two more Rovo actions): see IMPLEMENTATION_STATUS.md. Sections 4.3 and 6 describe the earlier state; see IMPLEMENTATION_STATUS.md for the current one.
 
 ---
 
@@ -433,7 +432,7 @@ Forge CLI 14.2.0 is installed globally (`npm ls -g @forge/cli`).
 |---|---|---|---|
 | ArchLens | `APP_ENV` | `production` enables guards | development |
 | ArchLens | `LLM_PROVIDER` | ollama / openai / fixture | fixture |
-| ArchLens | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_EMBED_MODEL` | hosted model | unset |
+| ArchLens | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL` (or the `OPENAI_*` set for OpenAI) | hosted model (free Gemini tier) | unset |
 | ArchLens | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | if keeping Gemma | default |
 | ArchLens | `FORGE_ENABLED`, `FORGE_APP_ID`, `FORGE_AUTH_MODE`, `FORGE_JWKS_URL`, `FORGE_LOCAL_JWKS_FILE` | FIT verification | true, local app id, local, –, /run/forge/jwks.json |
 | ArchLens | `EXPOSE_LEGACY_API` | must be `false` in production | true |
@@ -441,7 +440,7 @@ Forge CLI 14.2.0 is installed globally (`npm ls -g @forge/cli`).
 | AdiVirtus | `ADIVIRTUS_ENV` | production guards | development |
 | AdiVirtus | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_SQLITE_PATH` | Django | –, true, localhost,adivirtus, /data/db.sqlite3 |
 | AdiVirtus | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | existing AdiVirtus DB | unset (fakes) |
-| AdiVirtus | `OPENAI_API_KEY` | existing AdiVirtus model calls (gpt-4o) | unset (fakes) |
+| AdiVirtus | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL` (or `OPENAI_API_KEY` + `ADIVIRTUS_CHAT_MODEL`) | model calls | unset (fakes) |
 | AdiVirtus | `ADIVIRTUS_LOCAL_BACKENDS`, `ADIVIRTUS_LOCAL_DATA` | local fakes (refused in prod) | 1, /data/local_supabase.json |
 | AdiVirtus | `FORGE_APP_ID`, `FORGE_AUTH_MODE`, `FORGE_JWKS_URL`, `FORGE_LOCAL_JWKS_FILE`, `FORGE_JOBS_INLINE` | FIT + job mode | local values |
 | AdiVirtus | `ADIVIRTUS_FORGE_SERVICE_USER_ID` | user id written into `ideal_skill_matrix` rows | zero UUID |
@@ -463,8 +462,7 @@ the service user id and job id must exist or the insert (and the job) fails. Ver
    connect → baseline → change analysis → capability → scenarios → approve → Jira change request.
 2. **Hosting two backends** for judges for a month (cost, uptime). Without hosting, judges
    cannot use the app — the installation link would not work end to end.
-3. **IP/licence of AdiVirtus** (see §2).
-4. Rovo agent must genuinely call actions (verify on the dev site).
+3. Rovo agent must genuinely call actions (verify on the dev site).
 5. Custom UI CSP with Tailwind/Radix (inline styles) — test early; fall back to UI Kit if blocked.
 6. Vanta/Lenis decision pending (see §1.9).
 7. Forge KVS value-size limits (records are split by key; Jira snapshot capped at 100 issues).

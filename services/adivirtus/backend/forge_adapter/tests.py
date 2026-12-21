@@ -32,12 +32,12 @@ PAYMENT_REQUIREMENT = {
 }
 
 
-def token(installation=INSTALL_A, app_id=APP_ID, exp_in=60):
+def token(installation=INSTALL_A, app_id=APP_ID, exp_in=60, principal="pm-1"):
     now = int(time.time())
     claims = {
         "app": {"id": app_id, "installationId": installation},
         "context": {"cloudId": "cloud-1"},
-        "principal": "pm-1",
+        "principal": principal,
         "aud": APP_ID,
         "iss": "forge/invocation-token",
         "iat": now,

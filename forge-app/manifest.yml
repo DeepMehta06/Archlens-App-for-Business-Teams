@@ -9,7 +9,9 @@ modules:
   rovo:agent:
     - key: archlens-scope-analyst
       name: ArchLens Scope Analyst
-      description: Checks client change requests against the approved scope with verbatim evidence, the team's skills and Jira work, and explains the delivery options.
+      description: Checks client change requests against the approved scope with
+        verbatim evidence, the team's skills and Jira work, and explains the
+        delivery options.
       prompt: resource:agent-prompt;prompt.txt
       conversationStarters:
         - What is the approved scope for this project?
@@ -20,12 +22,15 @@ modules:
         - analyze-scope-change
         - get-change-analysis
         - get-team-capability
+        - get-team-analytics
+        - get-learning-plans
   action:
     - key: get-scope-baseline
       name: Get approved scope baseline
       function: rovo-get-scope-baseline
       actionVerb: GET
-      description: Returns the approved, frozen scope baseline for a Jira project with each requirement's certainty and verified evidence count.
+      description: Returns the approved, frozen scope baseline for a Jira project with
+        each requirement's certainty and verified evidence count.
       inputs:
         projectKey:
           title: Jira project key
@@ -34,9 +39,11 @@ modules:
           description: The key of the Jira project, for example PAY.
     - key: analyze-scope-change
       name: Analyze a scope change request
-      function: rovo-analyze-scope-change
+      function: rovo-analyze-change
       actionVerb: CREATE
-      description: Starts an evidence-based analysis of a new client or stakeholder request against the project's latest approved baseline. Returns an analysis id to read with get-change-analysis.
+      description: Starts an evidence-based analysis of a new client or stakeholder
+        request against the project's latest approved baseline. Returns an
+        analysis id to read with get-change-analysis.
       inputs:
         projectKey:
           title: Jira project key
@@ -50,9 +57,10 @@ modules:
           description: The client's or stakeholder's request, exactly as written.
     - key: get-change-analysis
       name: Get change analysis
-      function: rovo-get-change-analysis
+      function: rovo-get-analysis
       actionVerb: GET
-      description: Returns the classified scope changes with verbatim evidence, risks, decision plans A-D and the rule-based suggestion for an analysis.
+      description: Returns the classified scope changes with verbatim evidence, risks,
+        decision plans A-D and the rule-based suggestion for an analysis.
       inputs:
         projectKey:
           title: Jira project key
@@ -66,9 +74,10 @@ modules:
           description: The id returned by analyze-scope-change.
     - key: get-team-capability
       name: Get team capability for a change
-      function: rovo-get-team-capability
+      function: rovo-team-capability
       actionVerb: GET
-      description: Returns the skills a change needs, the required level, and whether the team covers them, with unassessed skills reported as unknown.
+      description: Returns the skills a change needs, the required level, and whether
+        the team covers them, with unassessed skills reported as unknown.
       inputs:
         projectKey:
           title: Jira project key
@@ -80,28 +89,56 @@ modules:
           type: string
           required: true
           description: The id returned by analyze-scope-change.
+    - key: get-team-analytics
+      name: Get team skill analytics
+      function: rovo-get-team-analytics
+      actionVerb: GET
+      description: Returns the team's competency distribution, skill categories and
+        critical gaps (skills nobody is proficient in, or only one person is),
+        built only from recorded assessments and ratings.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+    - key: get-learning-plans
+      name: Get learning plans
+      function: rovo-get-learning-plans
+      actionVerb: GET
+      description: Returns the learning paths created to close skill gaps for the
+        project's team, with step progress and the projected (not measured)
+        competency.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
   function:
     - key: resolver
       handler: index.handler
     - key: rovo-get-scope-baseline
       handler: index.rovoGetScopeBaseline
-    - key: rovo-analyze-scope-change
+    - key: rovo-analyze-change
       handler: index.rovoAnalyzeScopeChange
-    - key: rovo-get-change-analysis
+    - key: rovo-get-analysis
       handler: index.rovoGetChangeAnalysis
-    - key: rovo-get-team-capability
+    - key: rovo-team-capability
       handler: index.rovoGetTeamCapability
+    - key: rovo-get-team-analytics
+      handler: index.rovoGetTeamAnalytics
+    - key: rovo-get-learning-plans
+      handler: index.rovoGetLearningPlans
 remotes:
   - key: archlens
     baseUrl: https://archlens-api.invalid
     operations:
       - compute
-      - storage
   - key: adivirtus
     baseUrl: https://adivirtus-api.invalid
     operations:
       - compute
-      - storage
 resources:
   - key: main
     path: static/ui/build
@@ -117,6 +154,6 @@ permissions:
     styles:
       - unsafe-inline
 app:
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-ID-FROM-forge-register
+  id: ari:cloud:ecosystem::app/98939c5f-6891-47fa-8d78-dd3f42906714
   runtime:
     name: nodejs22.x
