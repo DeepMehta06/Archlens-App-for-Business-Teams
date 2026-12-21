@@ -17,7 +17,10 @@ async function json<T>(response: { ok: boolean; status: number; json(): Promise<
     if (response.status === 404) throw new JiraRequestError(404, `Not found while trying to ${what}.`);
     throw new JiraRequestError(response.status, `Jira returned HTTP ${response.status} while trying to ${what}.`);
   }
-  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+  if (response.status === 204) return undefined as T;
+  // PUT/POST calls such as issue properties answer 200/201 with an empty body
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 function category(key: string | undefined): StatusCategory {
