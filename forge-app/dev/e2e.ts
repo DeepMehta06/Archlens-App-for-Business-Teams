@@ -70,7 +70,7 @@ async function main() {
   await call('rateSkills', { accountId: 'mock-asha', skills: [{ skillName: 'Payment Systems', competency: 85 }, { skillName: 'API Development', competency: 65 }] });
   await call('rateSkills', { accountId: 'mock-ben', skills: [{ skillName: 'Software Testing', competency: 70 }] });
 
-  const incoming = 'Add a payment gateway with credit cards and refunds.\nTimeline ab 12 weeks kar do, 8 weeks mein nahi hoga.\nReminders WhatsApp pe hi bhejna hai.';
+  const incoming = 'Add a payment gateway with credit cards and refunds.\nTimeline ab 12 weeks kar do, 8 weeks mein nahi hoga.\nReminders WhatsApp pe hi bhejna hai.\nAdd a loyalty rewards program with discount coupons for repeat visitors.';
   const started = await call('startAnalysis', { incomingText: incoming, label: 'Client follow-up', requestId: `e2e-analysis-${runTag}` });
   ok('5 introduce changed requirements', `analysis ${started.analysis.id} against baseline v${started.analysis.snapshotVersion}`);
 

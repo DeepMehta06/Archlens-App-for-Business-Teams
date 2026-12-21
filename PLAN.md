@@ -217,6 +217,15 @@ Written so far:
 
 ---
 
+### 4.4 Update 2026-12-21 (later)
+Done since the handoff: Custom UI (`forge-app/static/ui`, 9 tabs, builds clean), `npm run e2e`
+run and passing 15/15 against Docker, `scripts/dev.ps1`, `.env.example` files, and the five docs
+(`IMPLEMENTATION_STATUS.md`, `ARCHITECTURE.md`, `REUSE_MAP.md`, `SETUP_AND_DEPLOYMENT.md`,
+`TESTING_REPORT.md`). Still pending: everything in Step F (credentials, lint, deploy, hosting).
+Sections 4.3 and 6 describe the earlier state; see IMPLEMENTATION_STATUS.md for the current one.
+
+---
+
 ## 5. Design reference
 
 ### 5.1 Data flow

@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --canvas: #ffffff;
+  --canvas-deep: #f4f5f7;
+  --ink: #172b4d;
+  --ink-soft: #5e6c84;
+  --accent: #5847eb;
+  --accent-deep: #4435c4;
+  --accent-soft: #ebe8fd;
+  --verified: #1f845a;
+  --verified-soft: #dcfff1;
+  --caution: #a5600a;
+  --caution-soft: #fff3d6;
+  --danger: #c9372c;
+  --danger-soft: #ffeceb;
+  --info: #0c66e4;
+  --info-soft: #e9f2ff;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--canvas-deep);
+  --secondary-foreground: var(--ink);
+  --muted: var(--canvas-deep);
+  --muted-foreground: var(--ink-soft);
+  --accent-bg: var(--accent-soft);
+  --accent-foreground: var(--accent-deep);
+  --destructive: var(--danger);
+  --border: rgba(9, 30, 66, 0.14);
+  --input: rgba(9, 30, 66, 0.2);
+  --ring: var(--accent);
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent-bg);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-verified: var(--verified);
+  --color-verified-soft: var(--verified-soft);
+  --color-caution: var(--caution);
+  --color-caution-soft: var(--caution-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-canvas-deep: var(--canvas-deep);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+  body {
+    @apply text-foreground;
+    background: var(--canvas);
+    margin: 0;
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+  }
+}
+
+@layer utilities {
+  .glass-panel-strong {
+    background: #fff;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(9, 30, 66, 0.2);
+  }
+  .font-mono-id {
+    font-family: var(--font-mono);
+  }
+}
