@@ -3,7 +3,7 @@
 #   bash scripts/demo.sh up      write .demo/*.env from .env, start both backends
 #   bash scripts/demo.sh tunnel  open the two tunnels and print their https URLs (keep this running)
 #   bash scripts/demo.sh down    stop the backends
-# Tunnels (localhost.run, no install, no account) get a NEW random URL every time they start, so
+# Tunnels (cloudflared quick tunnels) get a NEW random URL every time they start, so
 # open them once, put the URLs in forge-app/manifest.yml, deploy, and record without restarting them.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,21 +46,27 @@ case "${1:-}" in
     echo "adivirtus: HTTP $(curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8002/forge/v1/health) (401 = running, waiting for a Forge token)"
     ;;
   tunnel)
+    # Cloudflare quick tunnels: no account, URL stays the same while the process runs.
+    CF="${CLOUDFLARED:-/c/Program Files (x86)/cloudflared/cloudflared.exe}"
+    command -v cloudflared >/dev/null 2>&1 && CF="cloudflared"
+    [ -x "$CF" ] || [ "$CF" = "cloudflared" ] || { echo "Install it first: winget install Cloudflare.cloudflared" >&2; exit 1; }
     mkdir -p .demo
-    : > .demo/tunnel-archlens.log; : > .demo/tunnel-adivirtus.log
-    ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:8001 nokey@localhost.run > .demo/tunnel-archlens.log 2>&1 &
-    ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:8002 nokey@localhost.run > .demo/tunnel-adivirtus.log 2>&1 &
+    : > .demo/cf-archlens.log; : > .demo/cf-adivirtus.log
+    nohup "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8001 > .demo/cf-archlens.log 2>&1 &
+    nohup "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8002 > .demo/cf-adivirtus.log 2>&1 &
     for i in $(seq 1 40); do
-      a="$(grep -oE 'https://[a-z0-9]+\.app\.lhr\.life' .demo/tunnel-archlens.log | head -1 || true)"
-      b="$(grep -oE 'https://[a-z0-9]+\.app\.lhr\.life' .demo/tunnel-adivirtus.log | head -1 || true)"
+      a="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' .demo/cf-archlens.log | head -1 || true)"
+      b="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' .demo/cf-adivirtus.log | head -1 || true)"
       [ -n "$a" ] && [ -n "$b" ] && break; sleep 1
     done
-    echo "ARCHLENS_URL=$a"; echo "ADIVIRTUS_URL=$b"
-    echo "Tunnels are running in the background; stop them with: pkill -f localhost.run"
+    echo "ARCHLENS_URL=$a   (put in forge-app/manifest.yml remotes: archlens)"
+    echo "ADIVIRTUS_URL=$b   (remotes: adivirtus)"
+    echo "A new name can take 1-3 minutes before it resolves. Then: forge deploy -e development --approve MAJOR_VERSION_RULE and forge install --upgrade."
+    echo "Do NOT stop these tunnels while recording. Stop them with: bash scripts/demo.sh down"
     ;;
   down)
     docker compose -f docker-compose.demo.yml down
-    pkill -f localhost.run 2>/dev/null || true
+    taskkill //F //IM cloudflared.exe >/dev/null 2>&1 || pkill -f cloudflared 2>/dev/null || true
     ;;
   *) echo "usage: bash scripts/demo.sh up|tunnel|down" >&2; exit 2 ;;
 esac
