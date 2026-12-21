@@ -1,37 +1,35 @@
-# Fly.io config for the AdiVirtus backend. Run from this directory:
-#   fly launch --copy-config --no-deploy   (pick an app name, say no to Postgres/Redis)
-#   fly volumes create adivirtus_data --size 1 --region <same region>
-#   fly secrets set GEMINI_API_KEY=... SUPABASE_URL=... SUPABASE_SERVICE_KEY=... \
-#       DJANGO_SECRET_KEY=... FORGE_APP_ID=... ADIVIRTUS_FORGE_SERVICE_USER_ID=...
-#   fly deploy
-# DJANGO_ALLOWED_HOSTS must include the app's hostname (set below; change it if you rename the app).
-# One machine only: the adapter's SQLite lives on the volume and jobs run in threads.
-app = "adivirtus-api"
-primary_region = "sin"
+# fly.toml app configuration file generated for adivirtus-api on 2026-12-21T21:49:47+05:30
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'adivirtus-api'
+primary_region = 'sin'
+console_command = '/srv/adivirtus/manage.py shell'
 
 [build]
-
 [env]
-  ADIVIRTUS_ENV = "production"
-  LLM_PROVIDER = "gemini"
-  GEMINI_MODEL = "gemini-3.5-flash-lite"
-  GEMINI_EMBED_MODEL = "gemini-embedding-001"
-  DJANGO_DEBUG = "false"
-  DJANGO_ALLOWED_HOSTS = "adivirtus-api.fly.dev"
-  DJANGO_SQLITE_PATH = "/data/db.sqlite3"
-  FORGE_AUTH_MODE = "atlassian"
+  ADIVIRTUS_ENV = 'production'
+  DJANGO_ALLOWED_HOSTS = 'adivirtus-api.fly.dev'
+  DJANGO_DEBUG = 'false'
+  DJANGO_SQLITE_PATH = '/data/db.sqlite3'
+  FORGE_AUTH_MODE = 'atlassian'
+  GEMINI_EMBED_MODEL = 'gemini-embedding-001'
+  GEMINI_MODEL = 'gemini-3.5-flash-lite'
+  LLM_PROVIDER = 'gemini'
+  PORT = '8002'
 
-[mounts]
-  source = "adivirtus_data"
-  destination = "/data"
+[[mounts]]
+  source = 'adivirtus_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8002
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
+  size = 'shared-cpu-1x'
+  memory = '1gb'

@@ -132,11 +132,11 @@ modules:
       handler: index.rovoGetLearningPlans
 remotes:
   - key: archlens
-    baseUrl: https://archlens-api.invalid
+    baseUrl: https://archlens-api.fly.dev
     operations:
       - compute
   - key: adivirtus
-    baseUrl: https://adivirtus-api.invalid
+    baseUrl: https://adivirtus-api.fly.dev
     operations:
       - compute
 resources:

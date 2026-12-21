@@ -1,42 +1,40 @@
-# Fly.io config for the ArchLens backend. Run from this directory:
-#   fly launch --copy-config --no-deploy   (pick an app name, say no to Postgres/Redis)
-#   fly volumes create archlens_data --size 1 --region <same region>
-#   fly secrets set GEMINI_API_KEY=... FORGE_APP_ID=...
-#   fly deploy
-# One machine only: SQLite lives on the volume and analyses run as in-process jobs.
-app = "archlens-api"
-primary_region = "sin"
+# fly.toml app configuration file generated for archlens-api on 2026-12-21T21:37:08+05:30
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'archlens-api'
+primary_region = 'sin'
 
 [build]
-
 [env]
-  APP_ENV = "production"
-  LLM_PROVIDER = "gemini"
-  GEMINI_MODEL = "gemini-3.5-flash-lite"
-  GEMINI_EMBED_MODEL = "gemini-embedding-001"
-  FORGE_ENABLED = "true"
-  FORGE_AUTH_MODE = "atlassian"
-  EXPOSE_LEGACY_API = "false"
-  ARCHLENS_DATA_DIR = "/data"
+  APP_ENV = 'production'
+  ARCHLENS_DATA_DIR = '/data'
+  EXPOSE_LEGACY_API = 'false'
+  FORGE_AUTH_MODE = 'atlassian'
+  FORGE_ENABLED = 'true'
+  GEMINI_EMBED_MODEL = 'gemini-embedding-001'
+  GEMINI_MODEL = 'gemini-3.5-flash-lite'
+  LLM_PROVIDER = 'gemini'
 
-[mounts]
-  source = "archlens_data"
-  destination = "/data"
+[[mounts]]
+  source = 'archlens_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8001
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "20s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'

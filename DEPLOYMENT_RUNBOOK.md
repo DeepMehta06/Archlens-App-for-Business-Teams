@@ -1,6 +1,7 @@
 # Deployment runbook (Forge + backends)
 
 Everything done so far to run ArchLens for Jira, with the exact commands, so any teammate can repeat it.
+Changing the UI? See [UI_CHANGE_GUIDE.md](UI_CHANGE_GUIDE.md) for which files to edit.
 **Never commit or paste secrets** (Forge token, Gemini key, Supabase secret key, Django secret). Keep them in your
 local `.env` (git-ignored) or in Fly secrets.
 
@@ -20,8 +21,7 @@ Fixed identifiers:
 - Demo Jira site: `https://one-atlas-w1u8l.atlassian.net` (ArchLens shows in a project's left sidebar with a DEV tag)
 - Repo: https://github.com/DeepMehta06/Atlassian-Hack
 
-Current blocker: both remotes in `forge-app/manifest.yml` still point at `*.invalid`, so inside Jira the UI loads
-but every backend call fails (it shows "service is unavailable"). Section 5 fixes that.
+Hosted backends: https://archlens-api.fly.dev and https://adivirtus-api.fly.dev (Fly.io, region sin, one machine + 1 GB volume each; both in `forge-app/manifest.yml`).
 
 ## 2. One-time setup on your machine
 
@@ -48,6 +48,16 @@ but every backend call fails (it shows "service is unavailable"). Section 5 fixe
    forge whoami          # must print your email
    ```
    `setx` also works but only new terminals see it (restart VS Code too).
+3. Easier: put the two values in the repo's git-ignored `.env` and run every Forge command through the wrapper:
+   ```
+   FORGE_EMAIL=<your atlassian email>
+   FORGE_API_TOKEN=<your token>
+   ```
+   ```bash
+   bash scripts/forge.sh whoami
+   cd forge-app && bash ../scripts/forge.sh deploy -e development
+   ```
+   (`scripts/forge.sh` only reads those two variables. Below, `forge ...` means either plain `forge` with exported variables or this wrapper.)
 
 ## 3. Run everything locally (no Jira, no keys needed)
 
@@ -75,20 +85,20 @@ Already done for the team project. For a **new, blank** Supabase project:
 3. Keys: `SUPABASE_URL` and the **secret** key (`sb_secret_...`, goes into `SUPABASE_SERVICE_KEY`) are in Project Settings -> API Keys. Needs `supabase>=2.2x`
    (pinned in `requirements.txt`); the old 2.15.2 rejects `sb_secret_` keys. Ignore the publishable key and JWKS URL.
 
-## 5. Host both backends on Fly.io (next step, not done yet)
+## 5. Host both backends on Fly.io (DONE: archlens-api and adivirtus-api, region sin)
 
 Why Fly: both backends keep SQLite data on disk and run jobs in-process, so each needs one always-on machine with a volume.
 1. Install flyctl (https://fly.io/docs/flyctl/install/), sign up (https://fly.io/app/sign-up, card required), then `fly auth login`.
-2. **ArchLens** (from `services/archlens/backend`):
+2. **ArchLens** (from `services/archlens/backend`; use `--region sin`, not `singapore`; answer `y` to the one-volume warning, one machine is intended):
    ```bash
    fly launch --copy-config --no-deploy        # name: archlens-api, say no to Postgres/Redis
    fly volumes create archlens_data --size 1   # same region as the app
-   fly secrets set GEMINI_API_KEY="..." FORGE_APP_ID="ari:cloud:ecosystem::app/98939c5f-6891-47fa-8d78-dd3f42906714"
-   fly deploy
+   bash ../../../scripts/fly-secrets.sh archlens archlens-api   # reads .env, prints only variable names
+   fly deploy --app archlens-api
    ```
 3. **AdiVirtus** (from `services/adivirtus/backend`):
    ```bash
-   fly launch --copy-config --no-deploy        # name: adivirtus-api
+   fly launch --copy-config --no-deploy        # name: adivirtus-api; answer N when asked to overwrite .dockerignore
    fly volumes create adivirtus_data --size 1
    fly secrets set GEMINI_API_KEY="..." FORGE_APP_ID="ari:cloud:ecosystem::app/98939c5f-6891-47fa-8d78-dd3f42906714" \
        SUPABASE_URL="..." SUPABASE_SERVICE_KEY="..." DJANGO_SECRET_KEY="<long random string>" \
@@ -108,6 +118,7 @@ npm --prefix static/ui run build     # builds the Custom UI into static/ui/build
 forge lint                           # must print: No issues found
 forge deploy -e development
 forge install -e development --demo-site     # FIRST install only (choose Jira)
+forge deploy -e development --approve MAJOR_VERSION_RULE   # needed when backend URLs or scopes changed (a "major version" change)
 forge install --upgrade -e development       # later installs, when scopes or egress URLs changed (e.g. after step 5.5)
 ```
 Demo site: `forge site provision` creates a free Rovo-enabled demo site; it is slow and keeps running in the background
@@ -136,11 +147,16 @@ Then in Jira: open any project -> left sidebar -> **ArchLens**. Rovo -> agent "A
 | `SITE_INVALID` on install | Wrong site URL; use `forge site provision` then `--demo-site` |
 | Gemini 404 "model no longer available to new users" | Use `gemini-3.5-flash-lite` (set `GEMINI_MODEL`) |
 | Supabase `Invalid API key` | Old supabase-py; use `supabase>=2.2x` (pinned) |
-| Jira UI shows "service is unavailable (HTTP 5xx)" | Backends not hosted or manifest still has `*.invalid` (section 5) |
+| Jira UI shows "service is unavailable (HTTP 5xx)" | Backend down or wrong `remotes[].baseUrl` in the manifest. Check `fly status` / `fly logs --app <name>` |
+| `DEPLOY_APPROVAL_REQUIRED ... MAJOR_VERSION_RULE` | Backend URLs or scopes changed. Re-run deploy with `--approve MAJOR_VERSION_RULE`, then `install --upgrade` |
+| `Site is already at the latest version` right after `install --upgrade` | The deploy did not go through; fix the deploy first |
+| `fly: command not found` right after installing | Open a new terminal, or `export PATH="$PATH:/c/Users/<you>/.fly/bin"` |
+| `region singapore not found` | Fly region codes: use `sin` |
+| `fly launch` asks to overwrite `.dockerignore` | Answer `N` (ours keeps resume PDFs and secrets out of the image) |
 
 ## 9. Still to do before submission
 
-1. Host both backends (section 5), put URLs in `manifest.yml`, redeploy and `forge install --upgrade`.
+1. Redeploy the Forge app with the real URLs and run `forge install --upgrade -e development` (section 6).
 2. End-to-end test in Jira with real services: connect a project, import a scope document, run a change analysis, check team skills,
    Rovo agent actions.
 3. Not yet exercised against the real services: production-size prompts, the complete ArchLens analysis with Gemini.
