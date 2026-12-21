@@ -1,0 +1,20 @@
+# Secrets and local state (the local signing key lives in forge-app/.local)
+.env
+.env.*
+!.env.example
+forge-app/.local/
+**/var/
+**/db.sqlite3
+services/archlens/backend/data/
+
+# Personal data committed in the original AdiVirtus repo (uploaded resumes) - never publish
+services/adivirtus/backend/data/technical_assessments/temp/
+services/adivirtus/backend/data/temp/
+
+# Build and dependency output
+node_modules/
+forge-app/static/ui/build/
+**/dist/
+**/__pycache__/
+*.pyc
+.pytest_cache/

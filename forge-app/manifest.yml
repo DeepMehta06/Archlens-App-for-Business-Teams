@@ -1,0 +1,122 @@
+modules:
+  jira:projectPage:
+    - key: archlens-project-page
+      title: ArchLens
+      resource: main
+      resolver:
+        function: resolver
+      layout: basic
+  rovo:agent:
+    - key: archlens-scope-analyst
+      name: ArchLens Scope Analyst
+      description: Checks client change requests against the approved scope with verbatim evidence, the team's skills and Jira work, and explains the delivery options.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - What is the approved scope for this project?
+        - The client just asked for something new. Is it in scope?
+        - Can the team deliver this change, and what are our options?
+      actions:
+        - get-scope-baseline
+        - analyze-scope-change
+        - get-change-analysis
+        - get-team-capability
+  action:
+    - key: get-scope-baseline
+      name: Get approved scope baseline
+      function: rovo-get-scope-baseline
+      actionVerb: GET
+      description: Returns the approved, frozen scope baseline for a Jira project with each requirement's certainty and verified evidence count.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project, for example PAY.
+    - key: analyze-scope-change
+      name: Analyze a scope change request
+      function: rovo-analyze-scope-change
+      actionVerb: CREATE
+      description: Starts an evidence-based analysis of a new client or stakeholder request against the project's latest approved baseline. Returns an analysis id to read with get-change-analysis.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        incomingText:
+          title: Request text
+          type: string
+          required: true
+          description: The client's or stakeholder's request, exactly as written.
+    - key: get-change-analysis
+      name: Get change analysis
+      function: rovo-get-change-analysis
+      actionVerb: GET
+      description: Returns the classified scope changes with verbatim evidence, risks, decision plans A-D and the rule-based suggestion for an analysis.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        analysisId:
+          title: Analysis id
+          type: string
+          required: true
+          description: The id returned by analyze-scope-change.
+    - key: get-team-capability
+      name: Get team capability for a change
+      function: rovo-get-team-capability
+      actionVerb: GET
+      description: Returns the skills a change needs, the required level, and whether the team covers them, with unassessed skills reported as unknown.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        analysisId:
+          title: Analysis id
+          type: string
+          required: true
+          description: The id returned by analyze-scope-change.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: rovo-get-scope-baseline
+      handler: index.rovoGetScopeBaseline
+    - key: rovo-analyze-scope-change
+      handler: index.rovoAnalyzeScopeChange
+    - key: rovo-get-change-analysis
+      handler: index.rovoGetChangeAnalysis
+    - key: rovo-get-team-capability
+      handler: index.rovoGetTeamCapability
+remotes:
+  - key: archlens
+    baseUrl: https://archlens-api.invalid
+    operations:
+      - compute
+      - storage
+  - key: adivirtus
+    baseUrl: https://adivirtus-api.invalid
+    operations:
+      - compute
+      - storage
+resources:
+  - key: main
+    path: static/ui/build
+  - key: agent-prompt
+    path: resources/agent
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+  content:
+    styles:
+      - unsafe-inline
+app:
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-ID-FROM-forge-register
+  runtime:
+    name: nodejs22.x

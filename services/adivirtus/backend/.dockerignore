@@ -1,0 +1,8 @@
+.env
+db.sqlite3
+var/
+data/technical_assessments/temp/
+data/temp/
+**/__pycache__/
+*.pyc
+venv/

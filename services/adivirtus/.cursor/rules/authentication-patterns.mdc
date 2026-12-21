@@ -1,0 +1,584 @@
+---
+description:
+globs:
+alwaysApply: false
+---
+# Authentication Patterns for Adivirtus AI
+
+## Supabase Authentication Overview
+
+The project uses Supabase Auth with JWT tokens for authentication across frontend and backend.
+
+## Frontend Authentication
+
+### 1. Client Component Authentication
+```typescript
+'use client'
+
+import { createClient } from '@/utils/supabase/client'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+
+export default function ProtectedComponent() {
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const router = useRouter()
+  const supabase = createClient()
+
+  useEffect(() => {
+    // Check initial auth state
+    const checkUser = async () => {
+      const { data: { user }, error } = await supabase.auth.getUser()
+      
+      if (error || !user) {
+        router.push('/auth/login')
+        return
+      }
+      
+      setUser(user)
+      setLoading(false)
+    }
+
+    checkUser()
+
+    // Set up auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'SIGNED_OUT') {
+          router.push('/auth/login')
+        } else if (event === 'SIGNED_IN' && session) {
+          setUser(session.user)
+        }
+      }
+    )
+
+    return () => subscription.unsubscribe()
+  }, [router, supabase])
+
+  if (loading) return <div>Loading...</div>
+  if (!user) return null
+
+  return <div>Protected content</div>
+}
+```
+
+### 2. Server Component Authentication
+```typescript
+import { createClient } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
+
+export default async function ProtectedPage() {
+  const supabase = await createClient()
+  
+  const { data: { user }, error } = await supabase.auth.getUser()
+  
+  if (error || !user) {
+    redirect('/auth/login')
+  }
+
+  // Fetch user profile
+  const { data: profile } = await supabase
+    .from('user_profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  return (
+    <div>
+      <h1>Welcome, {profile?.full_name || user.email}</h1>
+      {/* Protected content */}
+    </div>
+  )
+}
+```
+
+### 3. API Route Authentication
+```typescript
+// app/api/protected/route.ts
+import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/utils/supabase/server'
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient()
+  
+  // Verify authentication
+  const { data: { user }, error } = await supabase.auth.getUser()
+  
+  if (error || !user) {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401 }
+    )
+  }
+
+  // Check user role for authorization
+  const { data: profile } = await supabase
+    .from('user_profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  // Role-based access control
+  if (profile?.role !== 'hr' && profile?.role !== 'admin') {
+    return NextResponse.json(
+      { error: 'Forbidden - HR access required' },
+      { status: 403 }
+    )
+  }
+
+  // Process authorized request
+  return NextResponse.json({ data: 'Protected data' })
+}
+```
+
+### 4. Authentication Forms
+```typescript
+// Sign In
+const handleSignIn = async (email: string, password: string) => {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+
+  if (error) {
+    if (error.message.includes('Invalid login credentials')) {
+      setError('Invalid email or password')
+    } else {
+      setError(error.message)
+    }
+    return
+  }
+
+  router.push('/dashboard')
+}
+
+// Sign Up
+const handleSignUp = async (email: string, password: string, fullName: string) => {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+      }
+    }
+  })
+
+  if (error) {
+    setError(error.message)
+    return
+  }
+
+  // Create user profile
+  if (data.user) {
+    const { error: profileError } = await supabase
+      .from('user_profiles')
+      .insert({
+        id: data.user.id,
+        email: data.user.email,
+        full_name: fullName,
+      })
+
+    if (profileError) {
+      console.error('Profile creation error:', profileError)
+    }
+  }
+
+  router.push('/auth/verify-email')
+}
+
+// Sign Out
+const handleSignOut = async () => {
+  const { error } = await supabase.auth.signOut()
+  if (!error) {
+    router.push('/auth/login')
+  }
+}
+
+// Password Reset
+const handlePasswordReset = async (email: string) => {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/auth/reset-password`,
+  })
+  
+  if (error) {
+    setError(error.message)
+    return
+  }
+  
+  setMessage('Check your email for the password reset link')
+}
+```
+
+## Backend Authentication (Django)
+
+### 1. Supabase Authentication Class
+```python
+# backend/assessments/authentication.py
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+from supabase import create_client, Client
+import jwt
+import os
+from typing import Optional, Tuple
+
+class SupabaseAuthentication(BaseAuthentication):
+    def authenticate(self, request) -> Optional[Tuple]:
+        auth_header = request.META.get('HTTP_AUTHORIZATION')
+        
+        if not auth_header:
+            return None
+        
+        try:
+            # Extract token
+            token_type, token = auth_header.split(' ')
+            if token_type.lower() != 'bearer':
+                return None
+            
+            # Verify JWT
+            jwt_secret = os.environ.get('SUPABASE_JWT_SECRET')
+            payload = jwt.decode(
+                token,
+                jwt_secret,
+                algorithms=['HS256'],
+                audience='authenticated'
+            )
+            
+            # Create user object
+            user = SupabaseUser(
+                id=payload['sub'],
+                email=payload.get('email'),
+                role=payload.get('role', 'authenticated')
+            )
+            
+            return (user, token)
+            
+        except jwt.ExpiredSignatureError:
+            raise AuthenticationFailed('Token has expired')
+        except jwt.InvalidTokenError:
+            raise AuthenticationFailed('Invalid token')
+        except Exception as e:
+            raise AuthenticationFailed(f'Authentication failed: {str(e)}')
+
+class SupabaseUser:
+    def __init__(self, id: str, email: str = None, role: str = 'authenticated'):
+        self.id = id
+        self.email = email
+        self.role = role
+        self.is_authenticated = True
+```
+
+### 2. View Authentication Decorators
+```python
+from functools import wraps
+from rest_framework.response import Response
+from rest_framework import status
+
+def require_auth(view_func):
+    """Decorator to require authentication"""
+    @wraps(view_func)
+    def wrapped_view(request, *args, **kwargs):
+        if not request.user or not request.user.is_authenticated:
+            return Response(
+                {'error': 'Authentication required'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        return view_func(request, *args, **kwargs)
+    return wrapped_view
+
+def require_role(*allowed_roles):
+    """Decorator to require specific roles"""
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapped_view(request, *args, **kwargs):
+            if not request.user or not request.user.is_authenticated:
+                return Response(
+                    {'error': 'Authentication required'},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+            
+            # Check user role from profile
+            supabase = get_supabase_client()
+            result = supabase.table('user_profiles')\
+                .select('role')\
+                .eq('id', request.user.id)\
+                .single()\
+                .execute()
+            
+            user_role = result.data.get('role') if result.data else None
+            
+            if user_role not in allowed_roles:
+                return Response(
+                    {'error': f'Forbidden - Required role: {", ".join(allowed_roles)}'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            
+            return view_func(request, *args, **kwargs)
+        return wrapped_view
+    return decorator
+
+# Usage
+@api_view(['GET'])
+@authentication_classes([SupabaseAuthentication])
+@require_role('hr', 'admin')
+def hr_only_endpoint(request):
+    return Response({'message': 'HR data'})
+```
+
+### 3. Service Authentication
+```python
+def get_auth_token_from_request(request) -> Optional[str]:
+    """Extract auth token from request"""
+    auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+    if auth_header.startswith('Bearer '):
+        return auth_header[7:]
+    return None
+
+def verify_user_access(user_id: str, resource_user_id: str) -> bool:
+    """Verify user has access to a resource"""
+    # Users can access their own resources
+    if user_id == resource_user_id:
+        return True
+    
+    # HR can access resources in their organization
+    supabase = get_supabase_client()
+    
+    # Get user's role and organization
+    user_result = supabase.table('user_profiles')\
+        .select('role, organization')\
+        .eq('id', user_id)\
+        .single()\
+        .execute()
+    
+    if not user_result.data or user_result.data['role'] != 'hr':
+        return False
+    
+    # Check if resource user is in same organization
+    resource_result = supabase.table('user_profiles')\
+        .select('organization')\
+        .eq('id', resource_user_id)\
+        .single()\
+        .execute()
+    
+    return (resource_result.data and 
+            resource_result.data['organization'] == user_result.data['organization'])
+```
+
+## Middleware Authentication
+
+### 1. Next.js Middleware
+```typescript
+// middleware.ts
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { createClient } from '@/utils/supabase/middleware'
+
+export async function middleware(request: NextRequest) {
+  const res = NextResponse.next()
+  const supabase = createClient(request, res)
+
+  // Refresh session if needed
+  const { data: { session } } = await supabase.auth.getSession()
+
+  // Protected routes
+  const protectedPaths = ['/dashboard', '/profile', '/assessments', '/hrdashboard']
+  const isProtectedPath = protectedPaths.some(path => 
+    request.nextUrl.pathname.startsWith(path)
+  )
+
+  if (isProtectedPath && !session) {
+    return NextResponse.redirect(new URL('/auth/login', request.url))
+  }
+
+  // HR-only routes
+  const hrPaths = ['/hrdashboard', '/hr-analytics']
+  const isHrPath = hrPaths.some(path => 
+    request.nextUrl.pathname.startsWith(path)
+  )
+
+  if (isHrPath && session) {
+    // Check user role
+    const { data: profile } = await supabase
+      .from('user_profiles')
+      .select('role')
+      .eq('id', session.user.id)
+      .single()
+
+    if (profile?.role !== 'hr' && profile?.role !== 'admin') {
+      return NextResponse.redirect(new URL('/dashboard', request.url))
+    }
+  }
+
+  return res
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|auth).*)',
+  ],
+}
+```
+
+## OAuth Integration
+
+### 1. Google OAuth Setup
+```typescript
+const handleGoogleSignIn = async () => {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback`,
+      scopes: 'email profile',
+    }
+  })
+
+  if (error) {
+    console.error('OAuth error:', error)
+  }
+}
+
+// Auth callback page
+// app/auth/callback/page.tsx
+export default function AuthCallback() {
+  useEffect(() => {
+    const handleCallback = async () => {
+      const { data: { session }, error } = await supabase.auth.getSession()
+      
+      if (error) {
+        console.error('Callback error:', error)
+        router.push('/auth/login?error=oauth_error')
+        return
+      }
+
+      if (session) {
+        // Create/update user profile
+        await createOrUpdateProfile(session.user)
+        router.push('/dashboard')
+      }
+    }
+
+    handleCallback()
+  }, [])
+
+  return <div>Authenticating...</div>
+}
+```
+
+## Session Management
+
+### 1. Session Refresh
+```typescript
+// Auto-refresh session
+useEffect(() => {
+  // Initial session check
+  supabase.auth.getSession()
+
+  // Set up auto-refresh
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'TOKEN_REFRESHED') {
+      console.log('Token refreshed successfully')
+    }
+  })
+
+  return () => subscription.unsubscribe()
+}, [])
+```
+
+### 2. Session Storage
+```typescript
+// utils/supabase/client.ts
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        persistSession: true,
+        storageKey: 'adivirtus-auth-token',
+        storage: window.localStorage,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      }
+    }
+  )
+}
+```
+
+## Error Handling
+
+### 1. Auth Error Messages
+```typescript
+const getAuthErrorMessage = (error: any): string => {
+  if (error.message.includes('Invalid login credentials')) {
+    return 'Invalid email or password'
+  }
+  if (error.message.includes('User already registered')) {
+    return 'An account with this email already exists'
+  }
+  if (error.message.includes('Email not confirmed')) {
+    return 'Please verify your email before signing in'
+  }
+  if (error.message.includes('refresh_token')) {
+    return 'Your session has expired. Please sign in again'
+  }
+  return error.message || 'An authentication error occurred'
+}
+```
+
+### 2. Token Expiry Handling
+```typescript
+// Intercept API calls to handle token expiry
+const apiCall = async (url: string, options: RequestInit = {}) => {
+  const supabase = createClient()
+  const { data: { session } } = await supabase.auth.getSession()
+  
+  if (!session) {
+    throw new Error('No active session')
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      ...options.headers,
+      'Authorization': `Bearer ${session.access_token}`,
+    }
+  })
+
+  if (response.status === 401) {
+    // Try to refresh token
+    const { data, error } = await supabase.auth.refreshSession()
+    
+    if (error || !data.session) {
+      // Redirect to login
+      window.location.href = '/auth/login'
+      throw new Error('Session expired')
+    }
+
+    // Retry with new token
+    return fetch(url, {
+      ...options,
+      headers: {
+        ...options.headers,
+        'Authorization': `Bearer ${data.session.access_token}`,
+      }
+    })
+  }
+
+  return response
+}
+```
+
+## Security Best Practices
+
+1. **Never expose service role key in frontend code**
+2. **Always validate tokens on the backend**
+3. **Use HTTPS in production**
+4. **Implement proper CORS settings**
+5. **Store tokens securely (httpOnly cookies when possible)**
+6. **Implement rate limiting on auth endpoints**
+7. **Log authentication events for security monitoring**
+8. **Use strong password policies**
+9. **Implement 2FA for sensitive roles (HR, Admin)**
+10. **Regular token rotation**

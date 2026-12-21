@@ -1,0 +1,29 @@
+{
+  "name": "archlens-forge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ArchLens for Jira: evidence-backed scope change, team capability and delivery impact decisions.",
+  "type": "commonjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dev:keys": "tsx dev/keys.ts",
+    "dev": "tsx dev/server.ts",
+    "e2e": "tsx dev/e2e.ts",
+    "build:ui": "npm --prefix static/ui run build",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/resolver": "^2.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

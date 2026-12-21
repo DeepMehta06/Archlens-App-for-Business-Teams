@@ -1,0 +1,54 @@
+# Local development only. Both services bind to 127.0.0.1 and use local stand-ins:
+# ArchLens runs the deterministic fixture model, AdiVirtus runs local Supabase/OpenAI fakes,
+# and both verify Forge Invocation Tokens signed by forge-app/.local (npm run dev:keys).
+name: archlens-local
+
+x-forge-auth: &forge-auth
+  FORGE_APP_ID: "ari:cloud:ecosystem::app/00000000-0000-4000-8000-00000000loc1"
+  FORGE_AUTH_MODE: local
+  FORGE_LOCAL_JWKS_FILE: /run/forge/jwks.json
+
+services:
+  archlens:
+    build: ./services/archlens/backend
+    image: archlens-backend:dev
+    environment:
+      <<: *forge-auth
+      APP_ENV: development
+      FORGE_ENABLED: "true"
+      LLM_PROVIDER: fixture
+      ARCHLENS_DATA_DIR: /data
+      RATE_LIMIT_ENABLED: "false"
+    volumes:
+      - archlens-data:/data
+      - ./forge-app/.local:/run/forge:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), 2)"]
+      interval: 5s
+      retries: 20
+
+  adivirtus:
+    build: ./services/adivirtus/backend
+    image: adivirtus-backend:dev
+    environment:
+      <<: *forge-auth
+      ADIVIRTUS_ENV: development
+      ADIVIRTUS_LOCAL_BACKENDS: "1"
+      ADIVIRTUS_LOCAL_DATA: /data/local_supabase.json
+      DJANGO_SQLITE_PATH: /data/db.sqlite3
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,adivirtus"
+    volumes:
+      - adivirtus-data:/data
+      - ./forge-app/.local:/run/forge:ro
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8002), 2)"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  archlens-data:
+  adivirtus-data:

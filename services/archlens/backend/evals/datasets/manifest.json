@@ -1,0 +1,1233 @@
+{
+  "conversations": [
+    {
+      "id": "clinic",
+      "file": "clinic_chat.txt",
+      "me": "Riya",
+      "language": "hinglish",
+      "facts": [
+        {
+          "id": "doctor_approval",
+          "match": [
+            [
+              "doctor",
+              "approv"
+            ],
+            [
+              "doctor",
+              "confirm"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "upi_payment",
+          "match": [
+            [
+              "upi"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "advance_payment",
+          "match": [
+            [
+              "advance"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "cash_at_clinic",
+          "match": [
+            [
+              "cash"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "timeline_8_weeks",
+          "match": [
+            [
+              "8 week"
+            ],
+            [
+              "eight week"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "budget_1_5_lakh",
+          "match": [
+            [
+              "1.5 lakh"
+            ],
+            [
+              "1,50,000"
+            ],
+            [
+              "150000"
+            ],
+            [
+              "1.5"
+            ],
+            [
+              "one and a half lakh"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "whatsapp_reminders",
+          "match": [
+            [
+              "whatsapp",
+              "reminder"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "refund_rule",
+          "match": [
+            [
+              "refund"
+            ],
+            [
+              "cancel"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "invented_loyalty",
+          "match": [
+            [
+              "loyalty"
+            ]
+          ],
+          "scope": "title"
+        }
+      ]
+    },
+    {
+      "id": "bakery",
+      "file": "bakery_notes.txt",
+      "me": "Karan",
+      "language": "english",
+      "facts": [
+        {
+          "id": "pickup_slot_ordering",
+          "match": [
+            [
+              "pickup",
+              "slot"
+            ],
+            [
+              "online",
+              "order"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "razorpay_only",
+          "match": [
+            [
+              "razorpay"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "loyalty_stamp_card",
+          "match": [
+            [
+              "loyalty"
+            ],
+            [
+              "stamp"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "no_delivery",
+          "match": [
+            [
+              "delivery"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "diwali_deadline",
+          "match": [
+            [
+              "20 october"
+            ],
+            [
+              "diwali"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "logo_by_nephew",
+          "match": [
+            [
+              "logo"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "admin_panel_ready",
+          "match": [
+            [
+              "admin"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "tally_sync",
+          "match": [
+            [
+              "tally"
+            ]
+          ]
+        },
+        {
+          "id": "budget_missing",
+          "match": [
+            [
+              "budget"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "weather_small_talk",
+          "match": [
+            [
+              "rain"
+            ],
+            [
+              "weather"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "cat_small_talk",
+          "match": [
+            [
+              "cat"
+            ]
+          ],
+          "scope": "title",
+          "whole_word": true
+        },
+        {
+          "id": "invented_whatsapp",
+          "match": [
+            [
+              "whatsapp"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "invented_mobile_app",
+          "match": [
+            [
+              "mobile app"
+            ]
+          ],
+          "scope": "title"
+        }
+      ]
+    },
+    {
+      "id": "gym",
+      "file": "gym_chat.txt",
+      "me": "Arjun",
+      "language": "hinglish_devanagari",
+      "facts": [
+        {
+          "id": "class_booking",
+          "match": [
+            [
+              "class",
+              "book"
+            ],
+            [
+              "booking"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "max_20_per_batch",
+          "match": [
+            [
+              "20"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "paytm_upi_only",
+          "match": [
+            [
+              "paytm"
+            ],
+            [
+              "upi"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "qr_attendance",
+          "match": [
+            [
+              "qr"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "face_recognition",
+          "match": [
+            [
+              "face"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "hindi_english",
+          "match": [
+            [
+              "hindi"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "push_notifications_final",
+          "match": [
+            [
+              "push"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "republic_day_deadline",
+          "match": [
+            [
+              "20 january"
+            ],
+            [
+              "republic day"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "budget_2_lakh",
+          "match": [
+            [
+              "2 lakh"
+            ],
+            [
+              "2,00,000"
+            ],
+            [
+              "200000"
+            ],
+            [
+              "two lakh"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "membership_freeze",
+          "match": [
+            [
+              "freeze"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "invented_diet_plan",
+          "match": [
+            [
+              "diet"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "superseded_whatsapp_notifications",
+          "match": [
+            [
+              "whatsapp"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "push"
+            ],
+            [
+              "not "
+            ],
+            [
+              "instead"
+            ],
+            [
+              "no "
+            ],
+            [
+              "replace"
+            ],
+            [
+              "rather"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salon",
+      "file": "salon_chat.txt",
+      "me": "Nikhil",
+      "language": "hinglish",
+      "heldout": false,
+      "facts": [
+        {
+          "id": "service_stylist_booking",
+          "match": [
+            [
+              "stylist"
+            ],
+            [
+              "service"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "razorpay_only",
+          "match": [
+            [
+              "razorpay"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "advance_20_percent",
+          "match": [
+            [
+              "20%"
+            ],
+            [
+              "20 percent"
+            ],
+            [
+              "advance"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "memberships",
+          "match": [
+            [
+              "membership"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "english_only",
+          "match": [
+            [
+              "english"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "instagram_feed",
+          "match": [
+            [
+              "instagram"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "launch_15_april",
+          "match": [
+            [
+              "15 april"
+            ],
+            [
+              "april"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "budget_80k",
+          "match": [
+            [
+              "80,000"
+            ],
+            [
+              "80000"
+            ],
+            [
+              "80 hazaar"
+            ],
+            [
+              "80 thousand"
+            ],
+            [
+              "80k"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "cancellation_policy",
+          "match": [
+            [
+              "cancel"
+            ],
+            [
+              "refund"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "superseded_google_calendar",
+          "match": [
+            [
+              "google calendar"
+            ],
+            [
+              "calendar sync"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "instead"
+            ],
+            [
+              "own"
+            ],
+            [
+              "without"
+            ],
+            [
+              "remove"
+            ]
+          ]
+        },
+        {
+          "id": "marathi_language",
+          "match": [
+            [
+              "marathi"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "only"
+            ],
+            [
+              "without"
+            ],
+            [
+              "exclude"
+            ]
+          ]
+        }
+      ],
+      "split_note": "tuned against during eval round 2"
+    },
+    {
+      "id": "school",
+      "file": "school_notes.txt",
+      "me": "Divya",
+      "language": "english",
+      "heldout": false,
+      "facts": [
+        {
+          "id": "parent_portal_attendance_fees",
+          "match": [
+            [
+              "attendance"
+            ],
+            [
+              "fee"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "payu_only",
+          "match": [
+            [
+              "payu"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "homework_pdf",
+          "match": [
+            [
+              "homework"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "images_later_phase",
+          "match": [
+            [
+              "image"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "email_alerts_not_sms",
+          "match": [
+            [
+              "email"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "india_data_residency",
+          "match": [
+            [
+              "india"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "mobile_app_unsure",
+          "match": [
+            [
+              "mobile app"
+            ],
+            [
+              "responsive"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "deadline_1_july",
+          "match": [
+            [
+              "1 july"
+            ],
+            [
+              "july"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "budget_unknown",
+          "match": [
+            [
+              "budget"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "cafeteria_out_of_scope",
+          "match": [
+            [
+              "cafeteria"
+            ],
+            [
+              "menu"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "superseded_sms_alerts",
+          "match": [
+            [
+              "sms"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "instead"
+            ],
+            [
+              "email"
+            ],
+            [
+              "replace"
+            ]
+          ]
+        }
+      ],
+      "split_note": "tuned against during eval round 2"
+    },
+    {
+      "id": "travel",
+      "file": "travel_thread.txt",
+      "me": "Rohan",
+      "language": "english",
+      "heldout": true,
+      "facts": [
+        {
+          "id": "hotel_flight_booking",
+          "match": [
+            [
+              "hotel"
+            ],
+            [
+              "flight"
+            ],
+            [
+              "package"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "cashfree_only",
+          "match": [
+            [
+              "cashfree"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "corporate_accounts",
+          "match": [
+            [
+              "corporate"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "email_receipts_only",
+          "match": [
+            [
+              "receipt"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "launch_30_nov",
+          "match": [
+            [
+              "30 november"
+            ],
+            [
+              "november"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "budget_3_5_lakh",
+          "match": [
+            [
+              "3.5 lakh"
+            ],
+            [
+              "350000"
+            ],
+            [
+              "3,50,000"
+            ],
+            [
+              "3.5"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "refund_window",
+          "match": [
+            [
+              "refund"
+            ],
+            [
+              "cancel"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "munnar_small_talk",
+          "match": [
+            [
+              "munnar"
+            ],
+            [
+              "monsoon"
+            ],
+            [
+              "resort"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "support_chat_out_of_scope",
+          "match": [
+            [
+              "support"
+            ],
+            [
+              "chat"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "out of scope"
+            ],
+            [
+              "excluded"
+            ]
+          ]
+        },
+        {
+          "id": "superseded_pdf_invoices",
+          "match": [
+            [
+              "pdf"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "no "
+            ],
+            [
+              "not "
+            ],
+            [
+              "without"
+            ],
+            [
+              "instead"
+            ],
+            [
+              "only"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ngo",
+      "file": "ngo_chat.txt",
+      "me": "Imran",
+      "language": "hinglish_devanagari",
+      "heldout": true,
+      "facts": [
+        {
+          "id": "donation_website",
+          "match": [
+            [
+              "donation"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "80g_receipt_pdf",
+          "match": [
+            [
+              "80g"
+            ],
+            [
+              "receipt"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "razorpay_upi_qr",
+          "match": [
+            [
+              "razorpay"
+            ],
+            [
+              "upi"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "hindi_english",
+          "match": [
+            [
+              "hindi"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "recurring_donations",
+          "match": [
+            [
+              "recurring"
+            ],
+            [
+              "monthly"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "brevo_newsletter",
+          "match": [
+            [
+              "brevo"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "launch_2_october",
+          "match": [
+            [
+              "2 october"
+            ],
+            [
+              "october"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "budget_1_lakh",
+          "match": [
+            [
+              "1 lakh"
+            ],
+            [
+              "100000"
+            ],
+            [
+              "1,00,000"
+            ],
+            [
+              "one lakh"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "volunteer_signup",
+          "match": [
+            [
+              "volunteer"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "superseded_mailchimp",
+          "match": [
+            [
+              "mailchimp"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "instead"
+            ],
+            [
+              "brevo"
+            ],
+            [
+              "replace"
+            ]
+          ]
+        },
+        {
+          "id": "chai_small_talk",
+          "match": [
+            [
+              "chai"
+            ],
+            [
+              "tea"
+            ]
+          ],
+          "scope": "title"
+        }
+      ]
+    },
+    {
+      "id": "logistics",
+      "file": "logistics_notes.txt",
+      "me": "Sneha",
+      "language": "english",
+      "heldout": true,
+      "facts": [
+        {
+          "id": "live_gps_map",
+          "match": [
+            [
+              "gps"
+            ],
+            [
+              "map"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "android_only_driver_app",
+          "match": [
+            [
+              "android"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "sms_via_twilio",
+          "match": [
+            [
+              "twilio"
+            ],
+            [
+              "sms"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "fuel_cost_reports",
+          "match": [
+            [
+              "fuel"
+            ]
+          ],
+          "hedged": true
+        },
+        {
+          "id": "two_year_retention",
+          "match": [
+            [
+              "2 year"
+            ],
+            [
+              "two year"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "email_password_login",
+          "match": [
+            [
+              "email"
+            ],
+            [
+              "password"
+            ]
+          ],
+          "hedged": false
+        },
+        {
+          "id": "deadline_end_q2",
+          "match": [
+            [
+              "q2"
+            ],
+            [
+              "quarter"
+            ]
+          ],
+          "hedged": false
+        }
+      ],
+      "gap_questions": [
+        {
+          "id": "vehicle_count",
+          "match": [
+            [
+              "vehicle"
+            ],
+            [
+              "fleet size"
+            ],
+            [
+              "number of"
+            ]
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "id": "billing_out_of_scope",
+          "match": [
+            [
+              "billing"
+            ],
+            [
+              "invoic"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "out of scope"
+            ],
+            [
+              "excluded"
+            ],
+            [
+              "tally"
+            ],
+            [
+              "outside"
+            ]
+          ]
+        },
+        {
+          "id": "cricket_small_talk",
+          "match": [
+            [
+              "cricket"
+            ],
+            [
+              "tournament"
+            ],
+            [
+              "daughter"
+            ]
+          ],
+          "scope": "title"
+        },
+        {
+          "id": "superseded_google_login",
+          "match": [
+            [
+              "google"
+            ]
+          ],
+          "scope": "title",
+          "unless": [
+            [
+              "not "
+            ],
+            [
+              "no "
+            ],
+            [
+              "instead"
+            ],
+            [
+              "email"
+            ],
+            [
+              "without"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
