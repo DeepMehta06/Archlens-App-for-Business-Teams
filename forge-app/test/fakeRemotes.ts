@@ -9,7 +9,8 @@ import { capability, report } from './fixtures';
 type Job = { id: string; status: string; stage: string; progress: number; error_message: string | null; result_json: Record<string, unknown> | null; polls: number };
 
 export class FakeRemotes implements RemoteTransport {
-  calls: Array<{ remote: string; method: string; path: string; idempotencyKey?: string }> = [];
+  calls: Array<{ remote: string; method: string; path: string; idempotencyKey?: string; body?: any }> = [];
+  analytics: any = null;
   failNext: Partial<Record<'compare' | 'capability' | 'createCompareHttp', string>> = {};
   private idem = new Map<string, string>();
   private jobs = new Map<string, Job>();
@@ -49,7 +50,7 @@ export class FakeRemotes implements RemoteTransport {
   }
 
   async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
-    this.calls.push({ remote, method: req.method, path: req.path, idempotencyKey: req.idempotencyKey });
+    this.calls.push({ remote, method: req.method, path: req.path, idempotencyKey: req.idempotencyKey, body: req.body });
     const body = (req.body ?? {}) as any;
     if (remote === 'archlens') {
       const m = req.path.match(/^\/forge\/v1\/projects\/([A-Z0-9_]+)(\/.*)?$/);
@@ -101,6 +102,7 @@ export class FakeRemotes implements RemoteTransport {
         this.idem.set(`cmp:${req.idempotencyKey}`, job.id);
         return this.ok({ job, replayed: false }, 202);
       }
+      if (req.method === 'POST' && /^\/change-reports\/[^/]+\/client-reply$/.test(rest)) return this.ok({ draft: `Hi, thanks for the update (${body.language}).`, language: body.language, model: 'fake', note: 'AI draft.' });
       if (req.method === 'GET' && rest.startsWith('/change-reports/')) return this.ok(structuredClone(report));
     }
     if (remote === 'adivirtus') {
@@ -119,6 +121,7 @@ export class FakeRemotes implements RemoteTransport {
         return job ? this.ok(this.capView(this.poll(job))) : this.ok({ error_code: 'job_not_found', message: 'Capability job not found.' }, 404);
       }
       if (req.method === 'GET' && req.path.startsWith('/forge/v1/team-analytics')) {
+        if (this.analytics) return this.ok(this.analytics);
         return this.ok({ members: [], heatmap: [], distribution: [{ level: 'Expert', count: 0 }], critical_gaps: [], categories: [], without_evidence: [], unknown_members: [], gap_threshold: 70, evidence_points: 0 });
       }
       if (req.path === '/forge/v1/assessments' && req.method === 'POST') {

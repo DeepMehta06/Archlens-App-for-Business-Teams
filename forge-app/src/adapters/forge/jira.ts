@@ -3,7 +3,7 @@ import api, { route } from '@forge/api';
 import type { JiraIssue, JiraIssueType, JiraProject, JiraUser, StatusCategory } from '../../domain/types';
 import type { JiraPort } from '../../ports';
 
-const FIELDS = 'summary,status,issuetype,assignee,labels,issuelinks,duedate,updated';
+const FIELDS = 'summary,description,status,issuetype,assignee,labels,issuelinks,duedate,updated';
 
 export class JiraRequestError extends Error {
   constructor(readonly status: number, message: string) {
@@ -28,12 +28,23 @@ function category(key: string | undefined): StatusCategory {
   return 'unknown';
 }
 
+/** Jira descriptions are Atlassian Document Format; keep only the readable text. */
+export function adfToText(node: any): string {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  const block = node.type === 'doc' || node.type === 'bulletList' || node.type === 'orderedList';
+  return (node.content ?? []).map(adfToText).join(block ? '\n' : '');
+}
+
 export function mapIssue(raw: any): JiraIssue {
   const f = raw.fields ?? {};
   return {
     key: raw.key,
     id: raw.id,
     summary: f.summary ?? '',
+    description: adfToText(f.description).trim(),
     status: f.status?.name ?? 'Unknown',
     statusCategory: category(f.status?.statusCategory?.key),
     issueType: f.issuetype?.name ?? 'Issue',
@@ -58,8 +69,11 @@ export function toAdf(text: string) {
 }
 
 export class ForgeJira implements JiraPort {
+  /** 'user' for the UI and Rovo (Jira permissions of the person apply); 'app' for events, which have no user. */
+  constructor(private readonly as: 'user' | 'app' = 'user') {}
+
   private get jira() {
-    return api.asUser();
+    return this.as === 'app' ? api.asApp() : api.asUser();
   }
 
   async getProject(projectKey: string): Promise<JiraProject> {

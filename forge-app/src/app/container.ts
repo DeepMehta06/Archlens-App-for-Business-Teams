@@ -5,7 +5,7 @@ import { Workflow } from './workflow';
 
 export const systemClock: Clock = { now: () => new Date() };
 
-export function buildWorkflow(input: { jira: JiraPort; store: StoragePort; transport: RemoteTransport; clock?: Clock; budgetMs?: number }): Workflow {
+export function buildWorkflow(input: { jira: JiraPort; store: StoragePort; transport: RemoteTransport; clock?: Clock; budgetMs?: number; eventBudgetMs?: number; pollMs?: number }): Workflow {
   return new Workflow({
     jira: input.jira,
     store: input.store,
@@ -13,5 +13,7 @@ export function buildWorkflow(input: { jira: JiraPort; store: StoragePort; trans
     adivirtus: new AdiVirtusClient(input.transport),
     clock: input.clock ?? systemClock,
     budgetMs: input.budgetMs,
+    eventBudgetMs: input.eventBudgetMs,
+    pollMs: input.pollMs,
   });
 }

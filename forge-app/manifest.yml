@@ -24,6 +24,10 @@ modules:
         - get-team-capability
         - get-team-analytics
         - get-learning-plans
+        - check-issue-scope
+        - draft-client-reply
+        - suggest-assignee
+        - get-scope-alerts
   action:
     - key: get-scope-baseline
       name: Get approved scope baseline
@@ -115,6 +119,85 @@ modules:
           type: string
           required: true
           description: The key of the Jira project.
+    - key: check-issue-scope
+      name: Check if a Jira issue is in scope
+      function: rovo-check-issue-scope
+      actionVerb: GET
+      description: Compares one Jira issue with the latest approved baseline and says whether it is in scope, new scope or contradicts approved scope, with quotes. Read-only; writes nothing to Jira.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: The issue to check, for example PAY-12.
+    - key: draft-client-reply
+      name: Draft a reply to the client
+      function: rovo-draft-reply
+      actionVerb: GET
+      description: Drafts a short client reply for a finished change analysis, in English or Hinglish, from the verified findings. No prices, dates or effort; a person edits and sends it.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        analysisId:
+          title: Analysis id
+          type: string
+          required: true
+          description: The id returned by analyze-scope-change, once the scope comparison is done.
+        language:
+          title: Language
+          type: string
+          required: false
+          description: english or hinglish. Defaults to english.
+        stance:
+          title: Team stance
+          type: string
+          required: false
+          description: Optional direction for the reply, for example accept in milestones or defer.
+    - key: suggest-assignee
+      name: Suggest who can do the work
+      function: rovo-suggest-assignee
+      actionVerb: GET
+      description: Ranks the delivery team on given skills, or an analysis's skills, from recorded evidence only. Unknown stays unknown; warns about single points of failure.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+        skills:
+          title: Skills
+          type: string
+          required: false
+          description: Comma-separated skill names, for example API Development, Payment Systems.
+        analysisId:
+          title: Analysis id
+          type: string
+          required: false
+          description: Use the skills this change analysis needs instead of listing them.
+    - key: get-scope-alerts
+      name: Get scope drift alerts
+      function: rovo-get-scope-alerts
+      actionVerb: GET
+      description: Lists Jira issues flagged automatically at creation because they may change the approved scope.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The key of the Jira project.
+  trigger:
+    - key: scope-drift-trigger
+      function: on-issue-created
+      events:
+        - avi:jira:created:issue
   function:
     - key: resolver
       handler: index.handler
@@ -130,6 +213,16 @@ modules:
       handler: index.rovoGetTeamAnalytics
     - key: rovo-get-learning-plans
       handler: index.rovoGetLearningPlans
+    - key: rovo-check-issue-scope
+      handler: index.rovoCheckIssueScope
+    - key: rovo-draft-reply
+      handler: index.rovoDraftClientReply
+    - key: rovo-suggest-assignee
+      handler: index.rovoSuggestAssignee
+    - key: rovo-get-scope-alerts
+      handler: index.rovoGetScopeAlerts
+    - key: on-issue-created
+      handler: index.onIssueCreated
 remotes:
   - key: archlens
     baseUrl: https://environment-mrs-nsw-adrian.trycloudflare.com

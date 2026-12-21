@@ -17,6 +17,24 @@ export const actionSchemas = {
   getTeamCapability: z.object({ projectKey, analysisId: z.string().min(1).max(120) }),
   getTeamAnalytics: z.object({ projectKey }),
   getLearningPlans: z.object({ projectKey }),
+  checkIssueScope: z.object({ projectKey, issueKey: z.string().regex(/^[A-Z][A-Z0-9_]{1,49}-[0-9]{1,9}$/) }),
+  draftClientReply: z.object({
+    projectKey,
+    analysisId: z.string().min(1).max(120),
+    language: z.enum(['english', 'hinglish']).default('english'),
+    stance: z.string().max(500).optional(),
+  }),
+  suggestAssignee: z.object({
+    projectKey,
+    // Rovo action inputs are scalars, so the skills arrive as one comma-separated string
+    skills: z
+      .string()
+      .max(600)
+      .optional()
+      .transform((s) => (s ? s.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 15) : [])),
+    analysisId: z.string().min(1).max(120).optional(),
+  }),
+  getScopeAlerts: z.object({ projectKey }),
 };
 
 export async function getScopeBaseline(wf: Workflow, ctx: Ctx) {
@@ -119,5 +137,26 @@ export async function getLearningPlans(wf: Workflow, ctx: Ctx) {
       generatedBy: p.source ?? null,
     })),
     note: 'projectedCompetency is a projection from completed steps, not a measured score. Only a new assessment measures real progress.',
+  };
+}
+
+export async function checkIssueScope(wf: Workflow, ctx: Ctx, issueKey: string) {
+  return wf.scopeCheckIssue(ctx, issueKey);
+}
+
+export async function draftClientReply(wf: Workflow, ctx: Ctx, input: { analysisId: string; language: 'english' | 'hinglish'; stance?: string }) {
+  const result = await wf.draftClientReply(ctx, input);
+  return { ...result, instruction: 'Show this as a draft for the user to edit and send themselves. It contains no price, date or effort. You cannot send it.' };
+}
+
+export async function suggestAssignee(wf: Workflow, ctx: Ctx, input: { skills: string[]; analysisId?: string }) {
+  return wf.suggestAssignee(ctx, input);
+}
+
+export async function getScopeAlerts(wf: Workflow, ctx: Ctx) {
+  const alerts = await wf.scopeAlerts(ctx);
+  return {
+    alerts: alerts.map((a) => ({ issue: a.issueKey, summary: a.summary, verdict: a.verdict, baselineVersion: a.baselineVersion, findings: a.findings, flaggedAt: a.createdAt })),
+    note: 'Raised automatically when a Jira issue is created that may change the approved scope. Nothing is written to Jira; a person decides in the ArchLens project page.',
   };
 }

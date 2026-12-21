@@ -48,6 +48,7 @@ async def compare_request(
     project: Project,
     snapshot: ScopeSnapshot,
     incoming_text: str,
+    file_candidates: bool = True,
 ) -> ChangeReport:
     settings = get_settings()
     source = Source(
@@ -113,7 +114,7 @@ async def compare_request(
             valid_displays = []
 
         candidate_id = None
-        if classification == ChangeClass.NEW_REQUIREMENT:
+        if classification == ChangeClass.NEW_REQUIREMENT and file_candidates:
             units, _ = resolve_units(incoming_chunk.units_json, change.units)
             if units:
                 candidate_id = await _file_candidate(

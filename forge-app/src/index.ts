@@ -3,7 +3,7 @@ import Resolver from '@forge/resolver';
 import { ForgeJira } from './adapters/forge/jira';
 import { ForgeStorage } from './adapters/forge/storage';
 import { ForgeRemoteTransport } from './adapters/forge/transport';
-import { actionSchemas, analyzeScopeChange, getChangeAnalysis, getLearningPlans, getScopeBaseline, getTeamAnalytics, getTeamCapability } from './app/actions';
+import { actionSchemas, analyzeScopeChange, checkIssueScope, draftClientReply, getChangeAnalysis, getLearningPlans, getScopeAlerts, getScopeBaseline, getTeamAnalytics, getTeamCapability, suggestAssignee } from './app/actions';
 import { buildWorkflow } from './app/container';
 import { dispatch, handlerNames, toError } from './app/resolvers';
 import type { Ctx, Workflow } from './app/workflow';
@@ -62,3 +62,33 @@ export const rovoGetTeamAnalytics = (payload: any, context: any) =>
 
 export const rovoGetLearningPlans = (payload: any, context: any) =>
   runAction('getLearningPlans', payload, context, (ctx) => getLearningPlans(wf(), ctx));
+
+export const rovoCheckIssueScope = (payload: any, context: any) =>
+  runAction('checkIssueScope', payload, context, (ctx, input) => checkIssueScope(wf(), ctx, input.issueKey));
+
+export const rovoDraftClientReply = (payload: any, context: any) =>
+  runAction('draftClientReply', payload, context, (ctx, input) => draftClientReply(wf(), ctx, input));
+
+export const rovoSuggestAssignee = (payload: any, context: any) =>
+  runAction('suggestAssignee', payload, context, (ctx, input) => suggestAssignee(wf(), ctx, input));
+
+export const rovoGetScopeAlerts = (payload: any, context: any) =>
+  runAction('getScopeAlerts', payload, context, (ctx) => getScopeAlerts(wf(), ctx));
+
+/**
+ * Jira "issue created" event. There is no user, so Jira is read as the app. The check only runs for
+ * projects connected to ArchLens that have a frozen baseline, and it only records an alert in ArchLens.
+ */
+let eventWorkflow: Workflow | null = null;
+export async function onIssueCreated(event: any) {
+  const issueKey: string | undefined = event?.issue?.key;
+  const projectKey = issueKey?.split('-')[0];
+  if (!issueKey || !projectKey) return;
+  eventWorkflow ??= buildWorkflow({ jira: new ForgeJira('app'), store: new ForgeStorage(), transport: new ForgeRemoteTransport() });
+  try {
+    const result = await eventWorkflow.onIssueCreated(projectKey, issueKey);
+    console.log(`scope drift check for ${issueKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+  } catch (err) {
+    console.warn(`scope drift check for ${issueKey} failed: ${(err as Error).message}`);
+  }
+}

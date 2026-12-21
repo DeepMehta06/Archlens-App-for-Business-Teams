@@ -328,9 +328,14 @@ export class ArchLensClient {
     return call(this.transport, 'archlens', { method: 'GET', path: `${p(key)}/snapshots` }, z.array(snapshot));
   }
 
-  createCompareJob(key: string, body: { snapshot_id: string; incoming_text: string }, idempotencyKey: string) {
+  createCompareJob(key: string, body: { snapshot_id: string; incoming_text: string; file_candidates?: boolean }, idempotencyKey: string) {
     return call(this.transport, 'archlens', { method: 'POST', path: `${p(key)}/compare-jobs`, body, idempotencyKey },
       z.object({ job, replayed: z.boolean() }));
+  }
+
+  draftClientReply(key: string, reportId: string, body: { language: 'english' | 'hinglish'; stance?: string }) {
+    return call(this.transport, 'archlens', { method: 'POST', path: `${p(key)}/change-reports/${encodeURIComponent(reportId)}/client-reply`, body },
+      z.object({ draft: z.string(), language: z.string(), model: z.string(), note: z.string() }));
   }
 
   async getChangeReport(key: string, reportId: string): Promise<ChangeReport> {

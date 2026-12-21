@@ -270,3 +270,36 @@ async def test_compare_failure_keeps_baseline(forge, keys, monkeypatch):
         headers={**auth(keys), "Idempotency-Key": "cmp-miss-0001"},
     )
     assert unknown.status_code == 404
+
+
+async def test_read_only_check_files_no_candidates_and_reply_is_drafted(forge, keys):
+    client, _ = forge
+    await link(client, keys)
+    await ingest(client, keys)
+    _, snapshot = await baseline(client, keys)
+    ledger_before = (await client.get("/forge/v1/projects/CLINIC/ledger", headers=auth(keys))).json()
+
+    start = await client.post(
+        "/forge/v1/projects/CLINIC/compare-jobs",
+        json={"snapshot_id": snapshot["id"], "incoming_text": "Loyalty points aur referral rewards bhi chahiye.", "file_candidates": False},
+        headers={**auth(keys), "Idempotency-Key": "chk-key-0001"},
+    )
+    job = (await client.get(f"/forge/v1/projects/CLINIC/jobs/{start.json()['job']['id']}", headers=auth(keys))).json()
+    assert job["status"] == "completed", job
+    report_id = job["result_json"]["change_report_id"]
+    report = (await client.get(f"/forge/v1/projects/CLINIC/change-reports/{report_id}", headers=auth(keys))).json()
+    assert [f["scope_change_type"] for f in report["findings"]] == ["addition"]
+    assert report["findings"][0]["candidate_item_id"] is None
+    assert len((await client.get("/forge/v1/projects/CLINIC/ledger", headers=auth(keys))).json()) == len(ledger_before)
+
+    reply = await client.post(
+        f"/forge/v1/projects/CLINIC/change-reports/{report_id}/client-reply",
+        json={"language": "english", "stance": "milestones"},
+        headers=auth(keys),
+    )
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["draft"] and reply.json()["language"] == "english"
+    missing = await client.post(
+        "/forge/v1/projects/CLINIC/change-reports/nope/client-reply", json={}, headers=auth(keys)
+    )
+    assert missing.status_code == 404

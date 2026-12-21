@@ -56,6 +56,8 @@ export const schemas = {
   decisions: z.object({}).strict(),
   workItems: z.object({}).strict(),
   teamAnalytics: z.object({}).strict(),
+  scopeAlerts: z.object({}).strict(),
+  dismissScopeAlert: z.object({ issueKey: z.string().regex(/^[A-Z][A-Z0-9_]{1,49}-[0-9]{1,9}$/) }).strict(),
   requestAssessment: z
     .object({
       accountId: z.string().min(1).max(128),

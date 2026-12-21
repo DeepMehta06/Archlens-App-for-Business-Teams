@@ -6,7 +6,7 @@ route functions and services. Long model work (ingestion, comparison) runs as a 
 request returns well inside Forge Remote's 25 second limit; callers poll the job.
 """
 import re
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
@@ -35,6 +35,7 @@ from app.schemas import (
     SourceOut,
 )
 from app.services.change_detection import compare_request
+from app.services.client_reply import draft_client_reply
 from app.services.embeddings import EmbeddingService
 from app.services.evidence_verification import quote_from_units, resolve_units
 from app.services.hybrid_retrieval import Retriever
@@ -87,6 +88,20 @@ class SourceJobOut(BaseModel):
 class CompareJobIn(BaseModel):
     snapshot_id: str = Field(min_length=1, max_length=100)
     incoming_text: str = Field(min_length=1, max_length=50_000)
+    # False for read-only checks (a Jira issue, a Rovo question): do not file candidate ledger items
+    file_candidates: bool = True
+
+
+class ClientReplyIn(BaseModel):
+    language: Literal["english", "hinglish"] = "english"
+    stance: Optional[str] = Field(default=None, max_length=500)
+
+
+class ClientReplyOut(BaseModel):
+    draft: str
+    language: str
+    model: str
+    note: str = "AI draft for a person to edit. It contains no prices, dates or effort; add them yourself if you want to."
 
 
 class CompareJobOut(BaseModel):
@@ -356,6 +371,7 @@ async def run_compare_job(
     project_id: str,
     snapshot_id: str,
     incoming_text: str,
+    file_candidates: bool = True,
 ) -> None:
     await update_job(factory, job_id, status=JobStatus.PROCESSING, stage="comparing", progress=10)
     try:
@@ -370,6 +386,7 @@ async def run_compare_job(
                 project=project,
                 snapshot=snapshot,
                 incoming_text=incoming_text,
+                file_candidates=file_candidates,
             )
             await session.commit()
             report_id = report.id
@@ -409,7 +426,7 @@ async def create_compare_job(
     session.add(ForgeIdempotencyKey(installation_id=ctx.installation_id, key=key, operation="compare", resource_id=job.id))
     await session.commit()
     background.add_task(
-        run_compare_job, factory, llm, embedder, job.id, link.project_id, body.snapshot_id, body.incoming_text
+        run_compare_job, factory, llm, embedder, job.id, link.project_id, body.snapshot_id, body.incoming_text, body.file_candidates
     )
     return CompareJobOut(job=JobOut.model_validate(job))
 
@@ -501,3 +518,31 @@ async def get_change_report(
         invalid_ids_removed=int(report.results_json.get("invalid_ids_removed", 0)),
         retrieval_mode=report.results_json.get("retrieval_mode"),
     )
+
+
+@router.post("/projects/{jira_key}/change-reports/{report_id}/client-reply", response_model=ClientReplyOut)
+async def client_reply(
+    jira_key: str,
+    report_id: str,
+    body: ClientReplyIn,
+    ctx: ForgeContext = Depends(forge_context),
+    session: AsyncSession = Depends(get_db),
+    llm=Depends(get_llm),
+) -> ClientReplyOut:
+    report = await get_change_report(jira_key, report_id, ctx, session, llm)
+    findings = [
+        {
+            "incoming_claim": f.incoming_claim,
+            "classification": f.scope_change_type or f.classification,
+            "original_requirements": [{"quotes": [e.quote for e in r.evidence if e.quote]} for r in f.original_requirements],
+            "original_text": f.original_requirements[0].description if f.original_requirements else None,
+        }
+        for f in report.findings
+    ]
+    try:
+        text = await draft_client_reply(llm, findings, body.language, body.stance)
+    except ValueError as exc:
+        raise _error(422, "reply_unavailable", str(exc))
+    except OllamaError as exc:
+        raise _error(502, "model_unavailable", str(exc)[:300])
+    return ClientReplyOut(draft=text, language=body.language, model=llm.model)

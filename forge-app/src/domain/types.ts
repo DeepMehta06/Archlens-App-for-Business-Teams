@@ -133,6 +133,8 @@ export interface JiraIssue {
   key: string;
   id: string;
   summary: string;
+  /** plain text of the Jira description; empty when there is none */
+  description: string;
   status: string;
   statusCategory: StatusCategory;
   issueType: string;

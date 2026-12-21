@@ -103,4 +103,39 @@ export const keys = {
   decisionPrefix: (k: string) => `d:${k}:`,
   activity: (k: string, at: string, rand: string) => `log:${k}:${at.replace(/[^0-9]/g, '')}:${rand}`,
   activityPrefix: (k: string) => `log:${k}:`,
+  check: (k: string, issueKey: string) => `chk:${k}:${issueKey}`,
+  alert: (k: string, issueKey: string) => `alr:${k}:${issueKey}`,
+  alertPrefix: (k: string) => `alr:${k}:`,
+  checkPrefix: (k: string) => `chk:${k}:`,
 };
+
+/** A read-only scope check of one Jira issue (Rovo or the drift detector). Resumes across calls. */
+export interface ScopeCheckRecord {
+  issueKey: string;
+  textDigest: string;
+  snapshotId: string;
+  snapshotVersion: number;
+  jobId: string | null;
+  reportId: string | null;
+  status: 'running' | 'completed' | 'failed';
+  error: string | null;
+  startedAt: string;
+}
+
+export interface ScopeAlertFinding {
+  claim: string;
+  type: 'addition' | 'modification' | 'ambiguous';
+  relatedRequirements: string[];
+  clientQuote: string | null;
+}
+
+/** An issue the drift detector thinks changes the approved scope. Shown in ArchLens; nothing is written to Jira. */
+export interface ScopeAlertRecord {
+  issueKey: string;
+  summary: string;
+  createdAt: string;
+  baselineVersion: number;
+  verdict: 'new_scope' | 'contradicts_scope' | 'unclear';
+  findings: ScopeAlertFinding[];
+  dismissed: boolean;
+}

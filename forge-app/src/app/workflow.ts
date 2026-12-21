@@ -9,9 +9,10 @@
  * duplicates, and a failure in one backend never discards what the other produced.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { suggestAssignees } from '../domain/assign';
 import { assessImpact, changedFindings, findingId, type Assumptions } from '../domain/impact';
 import { recommend, simulate, type ScenarioId } from '../domain/scenarios';
-import type { CapabilityResult, ChangeReport } from '../domain/types';
+import type { CapabilityResult, ChangeReport, JiraIssue } from '../domain/types';
 import type { Clock, JiraPort, StoragePort } from '../ports';
 import { AdiVirtusClient, ArchLensClient, RemoteError } from '../remote/clients';
 import {
@@ -23,6 +24,9 @@ import {
   type DecisionRecord,
   type JiraSnapshot,
   type ProjectRecord,
+  type ScopeAlertFinding,
+  type ScopeAlertRecord,
+  type ScopeCheckRecord,
   type StageState,
 } from './records';
 
@@ -44,9 +48,20 @@ export interface Deps {
   adivirtus: AdiVirtusClient;
   clock: Clock;
   budgetMs?: number;
+  /** how long an event handler may wait for a comparison (events have no UI to resume from) */
+  eventBudgetMs?: number;
+  /** delay between job polls inside one call; tests set 0 */
+  pollMs?: number;
 }
 
 const digest = (...parts: string[]) => createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 20);
+
+function verdictOf(types: string[]): 'in_scope' | 'new_scope' | 'contradicts_scope' | 'unclear' {
+  if (types.includes('modification')) return 'contradicts_scope';
+  if (types.includes('addition')) return 'new_scope';
+  if (types.includes('ambiguous')) return 'unclear';
+  return 'in_scope';
+}
 
 function stage(now: string, status: StageState['status'] = 'pending'): StageState {
   return { status, attempt: 1, jobId: null, error: null, updatedAt: now };
@@ -755,5 +770,169 @@ export class Workflow {
       runningAnalyses: analyses.filter((a) => a.status === 'running').length,
       activity,
     };
+  }
+
+  // ---- Rovo / event features: read-only scope check of a Jira issue, client reply, assignee, drift alerts ----
+
+  private checkIssueText(issue: JiraIssue): string {
+    return [issue.summary, issue.description].filter(Boolean).join('\n\n').slice(0, 20_000);
+  }
+
+  private async sleep(ms: number) {
+    if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /** Compares one Jira issue with the latest baseline without filing anything in the ledger. Resumes across calls. */
+  async scopeCheckIssue(ctx: Ctx, issueKey: string, budgetMs = Math.min(this.deps.budgetMs ?? 15_000, 15_000)) {
+    const project = await this.requireProject(ctx);
+    if (!issueKey.startsWith(`${ctx.projectKey}-`)) throw new WorkflowError('foreign_issue', 'Check issues from this project only.');
+    const issue = await this.deps.jira.getIssue(issueKey);
+    if (!issue) throw new WorkflowError('issue_not_found', `${issueKey} does not exist or you cannot see it.`, 404);
+    const baseline = latestBaseline(project.baselines);
+    if (!baseline) throw new WorkflowError('no_baseline', 'Freeze an approved baseline before checking issues against scope.', 409);
+    const text = this.checkIssueText(issue);
+    if (text.trim().length < 8) return { issueKey, summary: issue.summary, status: 'nothing_to_check' as const, note: 'The issue has no text to compare.' };
+
+    const textDigest = digest(text);
+    const key = keys.check(ctx.projectKey, issueKey);
+    let record = await this.deps.store.get<ScopeCheckRecord>(key);
+    const stale = !record || record.textDigest !== textDigest || record.snapshotId !== baseline.snapshotId || record.status === 'failed';
+    if (stale) {
+      const res = await this.deps.archlens.createCompareJob(
+        ctx.projectKey,
+        { snapshot_id: baseline.snapshotId, incoming_text: text, file_candidates: false },
+        `chk-${digest(ctx.projectKey, issueKey, textDigest, baseline.snapshotId, record?.status === 'failed' ? this.now() : '')}`,
+      );
+      record = { issueKey, textDigest, snapshotId: baseline.snapshotId, snapshotVersion: baseline.version, jobId: res.job.id, reportId: null, status: 'running', error: null, startedAt: this.now() };
+      await this.deps.store.set(key, record);
+    }
+    const current = record as ScopeCheckRecord;
+    const started = Date.now();
+    while (current.status === 'running' && current.jobId) {
+      await this.pollCheck(ctx, current);
+      if (current.status !== 'running' || Date.now() - started >= budgetMs) break;
+      await this.sleep(this.deps.pollMs ?? 1500);
+    }
+    return this.checkView(ctx, current, issue);
+  }
+
+  private async pollCheck(ctx: Ctx, record: ScopeCheckRecord): Promise<void> {
+    try {
+      const job = await this.deps.archlens.getJob(ctx.projectKey, record.jobId as string);
+      if (job.status === 'completed') {
+        const reportId = String(job.result_json?.change_report_id ?? '');
+        if (!reportId) throw new WorkflowError('report_missing', 'ArchLens finished without a change report.');
+        Object.assign(record, { status: 'completed', reportId });
+      } else if (job.status === 'failed') {
+        Object.assign(record, { status: 'failed', error: job.error_message ?? 'The scope check failed.' });
+      }
+    } catch (err) {
+      Object.assign(record, { status: 'failed', error: err instanceof Error ? err.message : 'The scope check failed.' });
+    }
+    await this.deps.store.set(keys.check(ctx.projectKey, record.issueKey), record);
+  }
+
+  private async checkView(ctx: Ctx, record: ScopeCheckRecord, issue: JiraIssue) {
+    const base = { issueKey: record.issueKey, summary: issue.summary, baselineVersion: record.snapshotVersion };
+    if (record.status === 'running') return { ...base, status: 'running' as const, next: 'The comparison is still running. Ask again in a few seconds; it resumes where it stopped.' };
+    if (record.status === 'failed') return { ...base, status: 'failed' as const, error: record.error ?? 'The scope check failed.', next: 'Ask again to retry.' };
+    const report = await this.deps.archlens.getChangeReport(ctx.projectKey, record.reportId as string);
+    const findings = report.findings.map((f) => ({
+      claim: f.incoming_claim,
+      type: f.scope_change_type,
+      explanation: f.explanation,
+      confidence: f.confidence,
+      clientQuote: f.incoming_evidence.quote,
+      quoteVerified: f.incoming_evidence.verified,
+      agreedRequirements: f.original_requirements.map((r) => ({ id: r.display_id, text: r.description, quotes: r.evidence.map((e) => e.quote).filter(Boolean) })),
+    }));
+    return {
+      ...base,
+      status: 'completed' as const,
+      verdict: verdictOf(findings.map((f) => f.type)),
+      findings,
+      note: 'Classified by an AI model and checked by code: cited requirement ids exist in the baseline and quotes are rebuilt from the source. Nothing was written to Jira or the ledger.',
+    };
+  }
+
+  async draftClientReply(ctx: Ctx, input: { analysisId: string; language: 'english' | 'hinglish'; stance?: string }) {
+    await this.requireProject(ctx);
+    const record = await this.getAnalysisRecord(ctx, input.analysisId);
+    if (!record.reportId) throw new WorkflowError('analysis_not_ready', 'The scope comparison has not finished yet; try again in a moment.', 409);
+    const reply = await this.deps.archlens.draftClientReply(ctx.projectKey, record.reportId, { language: input.language, stance: input.stance });
+    await this.log(ctx, 'reply.drafted', `Drafted a ${input.language} reply to the client for "${record.incomingLabel ?? record.id}"`, { analysisId: record.id });
+    return { analysisId: record.id, language: reply.language, draft: reply.draft, note: reply.note };
+  }
+
+  /** Ranks the delivery team on the given skills, or on the skills an analysis needs, from recorded evidence only. */
+  async suggestAssignee(ctx: Ctx, input: { skills?: string[]; analysisId?: string }) {
+    const project = await this.requireProject(ctx);
+    if (!project.teamAccountIds.length) throw new WorkflowError('no_team', 'Pick the delivery team in ArchLens first.', 409);
+    let skills = (input.skills ?? []).map((s) => s.trim()).filter(Boolean);
+    if (!skills.length && input.analysisId) {
+      await this.getAnalysisRecord(ctx, input.analysisId);
+      const capability = await this.deps.store.get<CapabilityResult>(keys.capability(ctx.projectKey, input.analysisId));
+      skills = capability?.required.skills.map((s) => s.name) ?? [];
+    }
+    if (!skills.length) throw new WorkflowError('no_skills', 'Give the skills needed, or an analysis that already lists them.', 400);
+    const analytics = await this.deps.adivirtus.teamAnalytics(project.teamAccountIds);
+    return { requestedSkills: skills, ...suggestAssignees(analytics, skills.slice(0, 15)) };
+  }
+
+  /** Jira "issue created" event: check the new issue against the baseline and keep an alert in ArchLens if it drifts. */
+  async onIssueCreated(projectKey: string, issueKey: string): Promise<{ action: 'ignored' | 'checked' | 'pending'; reason?: string }> {
+    const ctx: Ctx = { projectKey, accountId: 'system:scope-drift' };
+    const project = await this.project(ctx);
+    if (!project) return { action: 'ignored', reason: 'project_not_connected' };
+    if (!latestBaseline(project.baselines)) return { action: 'ignored', reason: 'no_baseline' };
+    if (await this.deps.store.get(keys.check(projectKey, issueKey))) return { action: 'ignored', reason: 'already_checked' };
+    const issue = await this.deps.jira.getIssue(issueKey);
+    if (!issue) return { action: 'ignored', reason: 'issue_not_found' };
+    if (issue.labels.includes('archlens') || issue.summary.startsWith('Scope change:')) return { action: 'ignored', reason: 'created_by_archlens' };
+    const view = await this.scopeCheckIssue(ctx, issueKey, this.deps.eventBudgetMs ?? 35_000);
+    if (view.status === 'running') return { action: 'pending' };
+    if (view.status !== 'completed') return { action: 'ignored', reason: view.status };
+    await this.saveAlertIfDrift(ctx, issue, view);
+    return { action: 'checked' };
+  }
+
+  private async saveAlertIfDrift(ctx: Ctx, issue: JiraIssue, view: Awaited<ReturnType<Workflow['scopeCheckIssue']>>) {
+    if (view.status !== 'completed' || view.verdict === 'in_scope') return;
+    const alert: ScopeAlertRecord = {
+      issueKey: issue.key,
+      summary: issue.summary,
+      createdAt: this.now(),
+      baselineVersion: view.baselineVersion,
+      verdict: view.verdict,
+      findings: view.findings
+        .filter((f) => f.type !== 'unchanged')
+        .map((f) => ({ claim: f.claim, type: f.type as ScopeAlertFinding['type'], relatedRequirements: f.agreedRequirements.map((r) => r.id), clientQuote: f.clientQuote })),
+      dismissed: false,
+    };
+    await this.deps.store.set(keys.alert(ctx.projectKey, issue.key), alert);
+    await this.log(ctx, 'drift.flagged', `${issue.key} may change the approved scope (${view.verdict.replace('_', ' ')})`, { issueKey: issue.key });
+  }
+
+  /** Alerts for the project; checks that were still running when the event ended are finished here. */
+  async scopeAlerts(ctx: Ctx) {
+    await this.requireProject(ctx);
+    const pending = await this.deps.store.listByPrefix<ScopeCheckRecord>(keys.checkPrefix(ctx.projectKey), 50);
+    for (const { value } of pending.filter((p) => p.value.status === 'running')) {
+      const issue = await this.deps.jira.getIssue(value.issueKey);
+      if (!issue) continue;
+      const view = await this.scopeCheckIssue({ ...ctx, accountId: 'system:scope-drift' }, value.issueKey, 0);
+      await this.saveAlertIfDrift(ctx, issue, view);
+    }
+    const rows = await this.deps.store.listByPrefix<ScopeAlertRecord>(keys.alertPrefix(ctx.projectKey), 100);
+    return rows.map((r) => r.value).filter((a) => !a.dismissed).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async dismissScopeAlert(ctx: Ctx, issueKey: string) {
+    await this.requireProject(ctx);
+    const alert = await this.deps.store.get<ScopeAlertRecord>(keys.alert(ctx.projectKey, issueKey));
+    if (!alert) throw new WorkflowError('alert_not_found', 'Alert not found.', 404);
+    await this.deps.store.set(keys.alert(ctx.projectKey, issueKey), { ...alert, dismissed: true });
+    await this.log(ctx, 'drift.dismissed', `Dismissed the scope alert for ${issueKey}`, { issueKey });
+    return { dismissed: true };
   }
 }
