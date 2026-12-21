@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import type { CapabilityResult, ChangeReport } from '../domain/types';
-import type { RemoteRequest, RemoteTransport } from '../ports';
+import type { RemoteRequest, RemoteResponse, RemoteTransport } from '../ports';
 
 export class RemoteError extends Error {
   constructor(
@@ -248,8 +248,47 @@ async function call<T>(transport: RemoteTransport, remote: 'archlens' | 'adivirt
 
 const p = (key: string) => `/forge/v1/projects/${encodeURIComponent(key)}`;
 
+/**
+ * If ArchLens answers "project_not_linked" (its database was reset or replaced while Jira still
+ * remembers the link), re-link the project once and repeat the request instead of failing.
+ */
+export class RelinkingTransport implements RemoteTransport {
+  relink?: (projectKey: string) => Promise<void>;
+  private pending = new Map<string, Promise<void>>();
+
+  constructor(private readonly inner: RemoteTransport) {}
+
+  async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
+    const response = await this.inner.request(remote, req);
+    const key = /^\/forge\/v1\/projects\/([^/]+)/.exec(req.path)?.[1];
+    const detail = ((response.body ?? {}) as Record<string, any>).detail as Record<string, any> | undefined;
+    if (remote !== 'archlens' || response.status !== 404 || detail?.error_code !== 'project_not_linked' || !key || !this.relink || req.method === 'PUT') {
+      return response;
+    }
+    const projectKey = decodeURIComponent(key);
+    let running = this.pending.get(projectKey);
+    if (!running) {
+      running = this.relink(projectKey).finally(() => this.pending.delete(projectKey));
+      this.pending.set(projectKey, running);
+    }
+    await running;
+    return this.inner.request(remote, req);
+  }
+}
+
 export class ArchLensClient {
-  constructor(private readonly transport: RemoteTransport) {}
+  private readonly relinking: RelinkingTransport;
+  private readonly transport: RemoteTransport;
+
+  constructor(transport: RemoteTransport) {
+    this.relinking = new RelinkingTransport(transport);
+    this.transport = this.relinking;
+  }
+
+  /** Called by the workflow, which knows how to rebuild the link from Jira. */
+  set relink(fn: (projectKey: string) => Promise<void>) {
+    this.relinking.relink = fn;
+  }
 
   linkProject(key: string, body: { name: string; description?: string | null; my_name?: string | null }) {
     return call(this.transport, 'archlens', { method: 'PUT', path: p(key), body },

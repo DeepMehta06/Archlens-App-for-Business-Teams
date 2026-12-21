@@ -110,6 +110,23 @@ Why Fly: both backends keep SQLite data on disk and run jobs in-process, so each
    production settings, so a crash loop in `fly logs` usually names the missing variable.
 5. Put the two real URLs into `forge-app/manifest.yml` (`remotes[].baseUrl`, replacing `*.invalid`), then redeploy (section 6).
 
+## 5b. Demo-video mode (backends on your laptop, no hosting)
+
+Use this when Fly is not paid for: both backends run locally with the REAL settings (Gemini, Supabase) and Jira reaches them through
+Cloudflare quick tunnels. It only works while your laptop, Docker and the tunnels are running.
+1. `bash scripts/demo.sh up` (writes git-ignored `.demo/*.env` from `.env`, stops the fixture dev stack, starts both backends on 8001/8002).
+2. Install cloudflared once: `winget install Cloudflare.cloudflared`, then start two quick tunnels (each prints a `https://<random>.trycloudflare.com`):
+   ```bash
+   "/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --no-autoupdate --url http://127.0.0.1:8001
+   "/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --no-autoupdate --url http://127.0.0.1:8002
+   ```
+   A new tunnel needs a minute or two before its DNS name resolves. (`localhost.run` was tried and is not usable: the URL rotates and requests are throttled.)
+3. Put the two URLs in `forge-app/manifest.yml` (`remotes[].baseUrl`: 8001 is archlens, 8002 is adivirtus), then
+   `forge deploy -e development --approve MAJOR_VERSION_RULE` and `forge install --upgrade -e development --site <site> --product jira --confirm-scopes`.
+4. **Do not restart the tunnels while recording**: the URL changes and you must redeploy.
+5. If a new backend database is empty, the Forge app re-links the Jira project by itself; upload the scope document again to re-seed.
+   Forge storage still lists old analyses from the previous backend; they cannot be opened again.
+
 ## 6. Deploy and install the Forge app
 
 From `forge-app/` with the Forge env vars set:
@@ -147,6 +164,7 @@ Then in Jira: open any project -> left sidebar -> **ArchLens**. Rovo -> agent "A
 | `SITE_INVALID` on install | Wrong site URL; use `forge site provision` then `--demo-site` |
 | Gemini 404 "model no longer available to new users" | Use `gemini-3.5-flash-lite` (set `GEMINI_MODEL`) |
 | Supabase `Invalid API key` | Old supabase-py; use `supabase>=2.2x` (pinned) |
+| `invocation token could not be verified` (`ImmatureSignatureError`) | Your machine's clock is behind Atlassian's. Both backends now allow 60 s of skew; otherwise sync the Windows clock |
 | Jira UI shows "service is unavailable (HTTP 5xx)" | Backend down or wrong `remotes[].baseUrl` in the manifest. Check `fly status` / `fly logs --app <name>` |
 | `DEPLOY_APPROVAL_REQUIRED ... MAJOR_VERSION_RULE` | Backend URLs or scopes changed. Re-run deploy with `--approve MAJOR_VERSION_RULE`, then `install --upgrade` |
 | `Site is already at the latest version` right after `install --upgrade` | The deploy did not go through; fix the deploy first |

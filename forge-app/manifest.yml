@@ -132,11 +132,11 @@ modules:
       handler: index.rovoGetLearningPlans
 remotes:
   - key: archlens
-    baseUrl: https://archlens-api.fly.dev
+    baseUrl: https://environment-mrs-nsw-adrian.trycloudflare.com
     operations:
       - compute
   - key: adivirtus
-    baseUrl: https://adivirtus-api.fly.dev
+    baseUrl: https://listen-mean-translate-managed.trycloudflare.com
     operations:
       - compute
 resources:

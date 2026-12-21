@@ -61,7 +61,18 @@ function stageError(err: unknown): StageState['error'] {
 const terminal = (s: StageState) => s.status === 'completed' || s.status === 'failed' || s.status === 'skipped';
 
 export class Workflow {
-  constructor(private readonly deps: Deps) {}
+  constructor(private readonly deps: Deps) {
+    deps.archlens.relink = (projectKey) => this.relinkProject(projectKey);
+  }
+
+  /** ArchLens lost the project (reset database): link it again under the same Jira key. */
+  private async relinkProject(projectKey: string): Promise<void> {
+    const stored = await this.deps.store.get<ProjectRecord>(keys.project(projectKey));
+    if (!stored) return;
+    const jiraProject = await this.deps.jira.getProject(projectKey);
+    const link = await this.deps.archlens.linkProject(projectKey, { name: jiraProject.name, description: jiraProject.description, my_name: null });
+    await this.saveProject({ ...stored, archlensProjectId: link.project_id });
+  }
 
   private now(): string {
     return this.deps.clock.now().toISOString();

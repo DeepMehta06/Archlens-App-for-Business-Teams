@@ -18,6 +18,7 @@ from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 FIT_ISSUER = "forge/invocation-token"
+CLOCK_SKEW_SECONDS = 60  # a laptop or container clock a few seconds behind Atlassian's would reject fresh tokens
 
 
 @dataclass(frozen=True)
@@ -102,6 +103,7 @@ class FitVerifier:
                 algorithms=["RS256"],
                 audience=self._app_id,
                 issuer=FIT_ISSUER,
+                leeway=CLOCK_SKEW_SECONDS,
                 options={"require": ["exp", "iat", "iss", "aud"]},
             )
         except AuthenticationFailed:

@@ -1,0 +1,27 @@
+# Demo-video stack: both backends run on THIS machine with the real settings (Gemini, Supabase,
+# Forge Invocation Token verification against Atlassian) and are exposed to Jira through a tunnel.
+# Needs the git-ignored env files from `bash scripts/demo.sh up` (it writes .demo/*.env from .env).
+name: archlens-demo
+
+services:
+  archlens:
+    build: ./services/archlens/backend
+    image: archlens-backend:dev
+    env_file: .demo/archlens.env
+    volumes:
+      - archlens-demo-data:/data
+    ports:
+      - "127.0.0.1:8001:8001"
+
+  adivirtus:
+    build: ./services/adivirtus/backend
+    image: adivirtus-backend:dev
+    env_file: .demo/adivirtus.env
+    volumes:
+      - adivirtus-demo-data:/data
+    ports:
+      - "127.0.0.1:8002:8002"
+
+volumes:
+  archlens-demo-data:
+  adivirtus-demo-data:

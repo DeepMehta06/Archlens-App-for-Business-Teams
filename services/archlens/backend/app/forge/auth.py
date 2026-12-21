@@ -18,8 +18,12 @@ from fastapi import Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
+from app.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 FIT_ISSUER = "forge/invocation-token"
+CLOCK_SKEW_SECONDS = 60  # a laptop or container clock a few seconds behind Atlassian's would reject fresh tokens
 ALGORITHMS = ["RS256"]
 
 
@@ -98,6 +102,7 @@ class FitVerifier:
                 algorithms=ALGORITHMS,
                 audience=self._app_id,
                 issuer=FIT_ISSUER,
+                leeway=CLOCK_SKEW_SECONDS,
                 options={"require": ["exp", "iat", "iss", "aud"]},
             )
         except FitError:
@@ -105,6 +110,8 @@ class FitVerifier:
         except jwt.ExpiredSignatureError as exc:
             raise FitError("expired", "The invocation token has expired.") from exc
         except (jwt.PyJWKClientError, jwt.InvalidTokenError) as exc:
+            # the reason (error type and message, never the token) is what an operator needs to fix a bad setup
+            logger.warning("fit_invalid", reason=type(exc).__name__, detail=str(exc)[:200])
             raise FitError("invalid_token", "The invocation token could not be verified.") from exc
         return context_from_claims(claims, self._app_id)
 
