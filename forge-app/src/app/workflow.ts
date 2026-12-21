@@ -60,6 +60,11 @@ function stageError(err: unknown): StageState['error'] {
 
 const terminal = (s: StageState) => s.status === 'completed' || s.status === 'failed' || s.status === 'skipped';
 
+/** Highest version wins; a re-created v1 (after a backend reset) beats the old v1 by creation time. */
+function latestBaseline<T extends { version: number; createdAt: string }>(baselines: T[]): T | undefined {
+  return [...baselines].sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt))[0];
+}
+
 export class Workflow {
   constructor(private readonly deps: Deps) {
     deps.archlens.relink = (projectKey) => this.relinkProject(projectKey);
@@ -71,7 +76,8 @@ export class Workflow {
     if (!stored) return;
     const jiraProject = await this.deps.jira.getProject(projectKey);
     const link = await this.deps.archlens.linkProject(projectKey, { name: jiraProject.name, description: jiraProject.description, my_name: null });
-    await this.saveProject({ ...stored, archlensProjectId: link.project_id });
+    // the ids Jira remembered (sources, baselines, requirements) belonged to the old database
+    await this.saveProject({ ...stored, archlensProjectId: link.project_id, sources: [], baselines: [], requirementLinks: {} });
   }
 
   private now(): string {
@@ -245,7 +251,7 @@ export class Workflow {
     const id = `an-${digest(ctx.projectKey, input.requestId)}`;
     const existing = await this.deps.store.get<AnalysisRecord>(keys.analysis(ctx.projectKey, id));
     if (existing) return this.advance(ctx, id);
-    const latest = [...project.baselines].sort((a, b) => b.version - a.version)[0];
+    const latest = latestBaseline(project.baselines);
     const baseline = input.snapshotId ? project.baselines.find((b) => b.snapshotId === input.snapshotId) : latest;
     if (!baseline) throw new WorkflowError('no_baseline', 'Freeze an approved baseline before analysing changes.', 409);
     const now = this.now();
@@ -738,7 +744,7 @@ export class Workflow {
             approved: ledger.value.filter((i) => i.approval_status === 'approved').length,
             needsReview: ledger.value.filter((i) => i.approval_status === 'needs_review').length,
             total: ledger.value.length,
-            latestBaseline: [...project.baselines].sort((a, b) => b.version - a.version)[0] ?? null,
+            latestBaseline: latestBaseline(project.baselines) ?? null,
           }
         : { available: false, error: ledger.error },
       jira: issues.ok

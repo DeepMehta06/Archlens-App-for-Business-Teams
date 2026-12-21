@@ -42,6 +42,14 @@ class GenerationError(Exception):
     pass
 
 
+def _reason(exc: Exception) -> str:
+    """What the user is told: overload and rate limits are transient, anything else is named."""
+    name = type(exc).__name__
+    if name in ("InternalServerError", "RateLimitError", "APIConnectionError", "APITimeoutError"):
+        return "The AI model is busy right now (it is rate limited or overloaded). Try again in a minute."
+    return name
+
+
 def _local() -> bool:
     return bool(settings.ADIVIRTUS_LOCAL_BACKENDS)
 
@@ -119,7 +127,7 @@ def _complete(prompt: str, temperature: float) -> str:
     options = {}
     if os.getenv("ADIVIRTUS_REASONING_EFFORT"):
         options["reasoning_effort"] = os.environ["ADIVIRTUS_REASONING_EFFORT"]
-    response = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")).chat.completions.create(
+    response = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"), max_retries=6).chat.completions.create(  # a free-tier model returns 503 in bursts
         model=os.getenv("ADIVIRTUS_CHAT_MODEL", "gpt-4o"),
         messages=[{"role": "user", "content": prompt}],
         response_format={"type": "json_object"},
@@ -152,7 +160,7 @@ def generate_questions(skill: dict, count: int, context: str) -> list[dict]:
         except Exception as exc:  # retried once, then surfaced as a failed assessment
             last = exc
             logger.warning("question_generation_retry", extra={"skill": skill["skill_name"], "error": type(exc).__name__})
-    raise GenerationError(f"Question generation failed: {type(last).__name__}")
+    raise GenerationError(f"Question generation failed: {_reason(last)}")
 
 
 DEFAULT_LEARNER_PROFILE = {
@@ -238,4 +246,4 @@ def generate_learning_path(gap: dict) -> tuple[dict, str]:
         except Exception as exc:
             last = exc
             logger.warning("learning_path_retry", extra={"error": type(exc).__name__})
-    raise GenerationError(f"Learning path generation failed: {type(last).__name__}")
+    raise GenerationError(f"Learning path generation failed: {_reason(last)}")

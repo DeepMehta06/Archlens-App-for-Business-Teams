@@ -62,8 +62,12 @@ CREATE TABLE IF NOT EXISTS pending_skills (
     created_at TIMESTAMP DEFAULT NOW(),
     reviewed_at TIMESTAMP,
     reviewed_by UUID,
-    review_notes TEXT
+    review_notes TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb
 );
+
+-- for a project created from an earlier version of this file
+ALTER TABLE pending_skills ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
 
 CREATE TABLE IF NOT EXISTS skill_relationships (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,

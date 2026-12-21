@@ -212,7 +212,7 @@ function PathDetail({ path: p, me, name, analysisView, onChanged }: { path: Lear
   return (
     <Section
       title={`${p.skill_name} · ${name}`}
-      hint={`${p.current_competency} → ${p.target_competency} · created ${when(p.created_at)} · ${p.source === 'addie_agent' ? 'designed by the ADDIE agent' : p.source === 'fixture' ? 'LOCAL FIXTURE (not model output)' : 'source unknown'}`}
+      hint={`${p.current_competency} → ${p.target_competency} · created ${when(p.created_at)} · ${p.source === 'addie_agent' || p.source === 'addie_prompt' ? "designed with AdiVirtus' ADDIE method" : p.source === 'fixture' ? 'LOCAL FIXTURE (not model output)' : 'source unknown'}`}
     >
       <div className="mb-4 rounded-lg border p-4">
         <div className="mb-1 flex items-center justify-between text-sm">
