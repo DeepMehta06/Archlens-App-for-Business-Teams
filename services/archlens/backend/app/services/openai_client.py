@@ -5,6 +5,7 @@ It inherits ``chat_json`` (schema-guided output, Pydantic validation, one correc
 from ``OllamaClient`` unchanged and only replaces the transport, so every service that
 calls the model behaves the same whichever provider is configured.
 """
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
@@ -24,6 +25,9 @@ from app.services.ollama_client import (
 )
 
 logger = get_logger(__name__)
+
+TRANSIENT_STATUSES = (429, 500, 502, 503, 504)
+RETRY_DELAYS = (1.0, 3.0, 8.0)  # seconds between attempts; tests set this to ()
 
 
 class OpenAIClient(OllamaClient):
@@ -55,12 +59,23 @@ class OpenAIClient(OllamaClient):
         return "GEMINI_API_KEY" if self._gemini else "OPENAI_API_KEY"
 
     async def _post_openai(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-        try:
-            response = await self._client().post(f"{self._base}{path}", json=payload, headers=self._headers())
-        except httpx.TimeoutException as exc:
-            raise OllamaTimeout("The hosted model timed out.") from exc
-        except (httpx.HTTPError, OSError) as exc:
-            raise OllamaUnavailable("The hosted model endpoint is not reachable.") from exc
+        response = None
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            try:
+                response = await self._client().post(f"{self._base}{path}", json=payload, headers=self._headers())
+            except httpx.TimeoutException as exc:
+                raise OllamaTimeout("The hosted model timed out.") from exc
+            except (httpx.HTTPError, OSError) as exc:
+                raise OllamaUnavailable("The hosted model endpoint is not reachable.") from exc
+            if response.status_code not in TRANSIENT_STATUSES or attempt == len(RETRY_DELAYS):
+                break
+            # Overloaded (503) or rate limited (429): a free-tier model does this routinely, so wait and retry.
+            try:
+                delay = min(float(response.headers.get("retry-after", "")), 20.0)
+            except ValueError:
+                delay = RETRY_DELAYS[attempt]
+            logger.warning("hosted_model_retry", status=response.status_code, attempt=attempt + 1, wait_seconds=delay)
+            await asyncio.sleep(delay)
         if response.status_code in (401, 403):
             raise OllamaUnavailable("The hosted model rejected the configured credentials.")
         if response.status_code == 429:
@@ -106,7 +121,7 @@ class OpenAIClient(OllamaClient):
         if schema is not None and self._gemini:
             payload["response_format"] = {"type": "json_object"}
             payload["messages"] = [
-                {"role": "system", "content": "Reply with a single JSON object and nothing else. It must validate against this JSON Schema: " + json.dumps(schema)},
+                {"role": "system", "content": "Reply with a single JSON object and nothing else. It must validate against this JSON Schema. The top level must be one JSON object (never a bare list) and use exactly the schema's property names (never rename, merge or singularize a field; a field typed array is always a list, even for one value): " + json.dumps(schema)},
                 *payload["messages"],
             ]
         elif schema is not None:

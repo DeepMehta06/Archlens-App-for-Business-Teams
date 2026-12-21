@@ -21,4 +21,6 @@ Rules:
 - Never decide that a change is approved or in scope by agreement; you only classify.
 - If the message contains no scope-related claim, return an empty list.
 
-Return only JSON that matches the schema.
+Return only JSON that matches the schema: ONE JSON object with a "changes" list, using exactly these field names (not "claim_text", not "claim_id"). For example:
+{"changes": [{"incoming_claim": "SMS on every status change", "classification": "new_requirement", "related_baseline_ids": [], "units": [1], "explanation": "No baseline item covers SMS notifications.", "confidence": "high"}, {"incoming_claim": "keep the confirmation email", "classification": "already_covered", "related_baseline_ids": ["REQ-002"], "units": [1], "explanation": "REQ-002 already covers it.", "confidence": "high"}]}
+If there is no scope-related claim, return {"changes": []}.

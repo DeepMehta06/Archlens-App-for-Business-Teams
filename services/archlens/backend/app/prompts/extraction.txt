@@ -20,4 +20,6 @@ Extract every requirement, constraint, decision or assumption that the text real
 
 questions: for anything unclear, missing, contradictory or too vague to build, add a question the client can answer. item_index is the zero-based index of the related item in your items list, or null. Questions must be answerable by the client, not internal design questions. Give a short reason and a priority.
 
-Return only JSON that matches the schema. If nothing qualifies, return empty lists.
+Return only JSON that matches the schema, using exactly these field names. Each evidence entry has "chunk_id" (string) and "units" (a LIST of integers, even for one unit), never "unit_number". For example:
+{"items": [{"item_type": "requirement", "title": "Email confirmation", "description": "Every request gets an automatic confirmation email.", "evidence_status": "explicit", "risk_level": "low", "evidence": [{"chunk_id": "chk_abc123", "units": [3], "phrase": "automatic confirmation email"}]}], "questions": []}
+If nothing qualifies, return empty lists.

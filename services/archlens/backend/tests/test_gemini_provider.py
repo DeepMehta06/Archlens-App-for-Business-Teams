@@ -73,7 +73,35 @@ async def test_openai_provider_is_unchanged():
     assert seen["body"]["response_format"]["type"] == "json_schema"
 
 
-async def test_missing_key_is_reported_by_its_own_name_and_rate_limits_are_mapped():
+async def test_overloaded_model_is_retried_then_succeeds(monkeypatch):
+    monkeypatch.setattr("app.services.openai_client.RETRY_DELAYS", (0.0, 0.0))
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) < 3:
+            return httpx.Response(503, json={"error": "overloaded"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"verdict": "ok", "confidence": 1}'}, "finish_reason": "stop"}]})
+
+    answer = await client_for(gemini_settings(), handler).chat_json([{"role": "user", "content": "x"}], Answer)
+    assert answer.verdict == "ok" and len(calls) == 3
+
+
+async def test_persistent_503_still_fails_after_the_retries(monkeypatch):
+    monkeypatch.setattr("app.services.openai_client.RETRY_DELAYS", (0.0,))
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503, json={})
+
+    with pytest.raises(Exception, match="HTTP 503"):
+        await client_for(gemini_settings(), handler).chat([{"role": "user", "content": "x"}])
+    assert len(calls) == 2
+
+
+async def test_missing_key_is_reported_by_its_own_name_and_rate_limits_are_mapped(monkeypatch):
+    monkeypatch.setattr("app.services.openai_client.RETRY_DELAYS", ())
     client = client_for(Settings(LLM_PROVIDER="gemini"), lambda request: httpx.Response(200, json={}))
     with pytest.raises(OllamaUnavailable, match="GEMINI_API_KEY"):
         await client.chat([{"role": "user", "content": "x"}])
