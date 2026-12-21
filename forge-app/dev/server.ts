@@ -11,7 +11,7 @@ import { dispatch } from '../src/app/resolvers';
 import { accountContext, localWorkflow, PROJECT_KEY, URLS } from './local';
 
 const PORT = Number(process.env.LOCAL_PORT ?? 5180);
-const UI_DIR = resolve(__dirname, '..', 'static', 'ui', 'build');
+const UI_DIR = process.env.LOCAL_UI_DIR ? resolve(process.env.LOCAL_UI_DIR) : resolve(__dirname, '..', 'static', 'ui', 'dist');
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const { workflow, jira } = localWorkflow();
 

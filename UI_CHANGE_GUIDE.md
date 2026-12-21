@@ -67,5 +67,5 @@ bash ../scripts/forge.sh deploy -e development      # or plain `forge deploy -e 
 cd forge-app && npm run typecheck && npx vitest run
 npm --prefix static/ui run build
 ```
-Never commit: `.env`, tokens or keys, `forge-app/static/ui/build/` and `node_modules/` (already git-ignored), resume PDFs under
+Never commit: `.env`, tokens or keys, `forge-app/static/ui/dist/` and `node_modules/` (already git-ignored), resume PDFs under
 `services/adivirtus/backend/data/**/temp/`.

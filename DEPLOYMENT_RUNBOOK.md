@@ -131,7 +131,7 @@ Cloudflare quick tunnels. It only works while your laptop, Docker and the tunnel
 
 From `forge-app/` with the Forge env vars set:
 ```bash
-npm --prefix static/ui run build     # builds the Custom UI into static/ui/build
+npm --prefix static/ui run build     # builds the Custom UI into static/ui/dist
 forge lint                           # must print: No issues found
 forge deploy -e development
 forge install -e development --demo-site     # FIRST install only (choose Jira)

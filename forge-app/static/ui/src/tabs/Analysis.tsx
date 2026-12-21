@@ -1,3 +1,4 @@
+import { ReplyDraft } from '@/components/scopeFeatures';
 import { useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import type { ScopeFinding } from '../../../../src/domain/types';
@@ -161,6 +162,7 @@ export function Analysis({ baselineVersion }: { baselineVersion: number | null }
                   </p>
                 </Section>
               )}
+              {view.report && <ReplyDraft analysisId={view.analysis.id} />}
             </>
           ) : null}
         </div>

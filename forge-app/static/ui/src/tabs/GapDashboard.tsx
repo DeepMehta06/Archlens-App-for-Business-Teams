@@ -54,6 +54,7 @@ export function GapDashboard() {
 
   return (
     <Section title="Skill gap dashboard" hint={`For "${view.analysis.incomingLabel ?? 'the selected change'}". Required levels come from AdiVirtus' ideal skill matrix per requirement; actual levels come from assessments and manager ratings.`}>
+      <div className="gap-dashboard">
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Tile label="Required skills" value={summary.required_skills} />
         <Tile label="Covered" value={summary.covered} tone="verified" />
@@ -65,7 +66,7 @@ export function GapDashboard() {
       {coverage.categories && coverage.categories.length > 0 && (
         <div className="mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           {coverage.categories.map((c) => (
-            <div key={c.category} className="rounded-lg border p-3">
+            <div key={c.category} className="gap-category-card rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">{categoryLabel[c.category] ?? c.category}</span>
                 <span className="text-xs text-muted-foreground">{c.skills} skill{c.skills === 1 ? '' : 's'}</span>
@@ -85,7 +86,7 @@ export function GapDashboard() {
       )}
 
       {radarSkills.length >= 3 && (
-        <div className="mb-4 rounded-lg border p-3">
+        <div className="gap-radar-card mb-4 rounded-lg border p-4">
           <div className="mb-1 text-sm font-semibold">Required level vs best on the team</div>
           <div className="h-72" role="img" aria-label="Radar chart comparing the required level with the best team competency for each skill">
             <ResponsiveContainer width="100%" height="100%">
@@ -112,7 +113,7 @@ export function GapDashboard() {
       <div className="space-y-3">
         {skills.length === 0 && <Empty title="No skills in this filter" />}
         {skills.map((s) => (
-          <div key={s.skill_key} className="rounded-lg border p-4">
+          <div key={s.skill_key} className="gap-skill-card rounded-lg border p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{s.name}</span>
               <Badge variant="outline">{categoryLabel[s.category] ?? s.category}</Badge>
@@ -154,6 +155,7 @@ export function GapDashboard() {
           </div>
         ))}
       </div>
+      </div>
     </Section>
   );
 }
@@ -161,7 +163,7 @@ export function GapDashboard() {
 function Tile({ label, value, tone, note }: { label: string; value: number; tone?: 'verified' | 'caution' | 'danger'; note?: string }) {
   const color = tone === 'verified' ? 'text-verified' : tone === 'caution' ? 'text-caution' : tone === 'danger' ? 'text-danger' : '';
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div className={`gap-tile gap-tile-${tone ?? 'neutral'} rounded-lg border bg-card p-4`}>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className={`mt-1 text-2xl font-semibold ${color}`}>{value}</div>
       {note && <div className="text-xs text-muted-foreground">{note}</div>}

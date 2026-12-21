@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { ArrowRight, Link2 } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { ArrowRight, CircleDot, Flame, GitBranch, Link2, Lock, PenLine, Plus, RefreshCw } from 'lucide-react';
+import { measured } from '../../../../src/domain/provenance';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Empty, ErrorBox, Metric, Section, Spinner } from '@/components/common';
+import { Empty, ErrorBox, Metric, ProvChip, Section, Spinner } from '@/components/common';
+import { ScopeAlerts } from '@/components/scopeFeatures';
+import { AnimatedValue, ProgressRing } from '@/components/motion';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/analysis';
 import { when } from '@/lib/format';
@@ -54,69 +57,158 @@ export function ConnectCard({ jiraProject, onConnected }: { jiraProject: { key: 
   );
 }
 
+/** What a manager can act on: no tokens, ids or status codes. The raw message stays available as a tooltip. */
+function plainError(message?: string | null): string {
+  if (!message) return 'Not available right now.';
+  if (/token|invocation/i.test(message)) return "Jira couldn't confirm this request. Reload the page, or ask an admin to reinstall the app.";
+  if (/unavailable|could not be reached|HTTP 5|timed out|reach/i.test(message)) return 'ArchLens is not reachable right now.';
+  return message;
+}
+
+const stagger = (i: number) => ({ '--i': i, animationDelay: `${i * 70}ms` }) as CSSProperties;
+const MAX_DECISIONS = 3;
+
+function ErrorTile({ label, message, onRetry }: { label: string; message?: string | null; onRetry: () => void }) {
+  return (
+    <div className="tile" data-tone="error" role="alert">
+      <div className="tile-head">
+        <span className="tile-label">{label}</span>
+      </div>
+      <div className="tile-value is-muted" title={message ?? undefined}>Can't load</div>
+      <div className="tile-foot">
+        <span>{plainError(message)}</span>
+        <button className="retry" onClick={onRetry}><RefreshCw className="size-3.5" /> Retry</button>
+      </div>
+    </div>
+  );
+}
+
 export function Overview({ data }: { data: any }) {
-  const { goTab, setAnalysisId } = useApp();
+  const { goTab, setAnalysisId, refreshOverview } = useApp();
   const latest = data.latestAnalysis;
   const impact = latest?.outputs?.impact;
+  const pending: any[] = data.pendingDecisions;
+  const scope = data.scope;
+  const jira = data.jira;
+  const ratio = scope.available && scope.total > 0 ? scope.approved / scope.total : 0;
+  const retry = () => void refreshOverview();
 
   return (
-    <div>
-      <Section title="Where this project stands" hint={`${data.project.name} · linked to ArchLens ${data.project.archlensProjectId.slice(0, 8)} · connected ${when(data.project.connectedAt)}`}>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Approved requirements" value={data.scope.available ? `${data.scope.approved} / ${data.scope.total}` : 'Unavailable'} note={data.scope.available ? `${data.scope.needsReview} need review` : data.scope.error} />
-          <Stat label="Frozen baseline" value={data.scope.available && data.scope.latestBaseline ? `v${data.scope.latestBaseline.version}` : 'None yet'} note={data.scope.latestBaseline ? when(data.scope.latestBaseline.createdAt) : 'Approve requirements, then freeze'} />
-          <Stat label="Open Jira issues" value={data.jira.available ? `${data.jira.open} / ${data.jira.total}` : 'Unavailable'} note={data.jira.available ? 'Latest 100 issues' : data.jira.error} />
-          <Stat label="Decisions waiting" value={String(data.pendingDecisions.length)} note={data.runningAnalyses ? `${data.runningAnalyses} analysis running` : 'Analyses with no decision yet'} />
+    <div className="ov">
+      <div className="bento">
+        <div className="hero-tile reveal" style={stagger(0)}>
+          <div className="hero-kicker">
+            <span className="ping" />
+            {pending.length > 0 ? 'Needs your decision' : 'Nothing is waiting on you'}
+          </div>
+          {pending.length > 0 ? (
+            <>
+              <div className="hero-count">
+                <strong><AnimatedValue text={String(pending.length)} /></strong>
+                <span>{pending.length === 1 ? 'change request is' : 'change requests are'} waiting for a decision</span>
+              </div>
+              <div className="hero-list">
+                {pending.slice(0, MAX_DECISIONS).map((p: any) => (
+                  <button
+                    key={p.id}
+                    className="hero-row"
+                    onClick={() => {
+                      setAnalysisId(p.id);
+                      goTab('simulator');
+                    }}
+                  >
+                    <span>
+                      <b>{p.label ?? 'Change request'}</b>
+                      <small>{when(p.createdAt)}</small>
+                    </span>
+                    <span className="flex items-center gap-1 text-sm font-semibold">Review plans <ArrowRight /></span>
+                  </button>
+                ))}
+              </div>
+              {pending.length > MAX_DECISIONS && <p className="hero-note mt-2">+{pending.length - MAX_DECISIONS} more in Change analysis.</p>}
+            </>
+          ) : (
+            <div className="hero-done">Every analysis so far has a recorded decision. Paste the next client request to compare it with the baseline.</div>
+          )}
+          <div className="hero-foot">
+            <button className="hero-cta" onClick={() => goTab('analysis')}>
+              Analyse a change <ArrowRight />
+            </button>
+            <span className="hero-note">{data.runningAnalyses ? `${data.runningAnalyses} analysis running` : 'Compare a client message with the signed-off scope'}</span>
+          </div>
+        </div>
+
+        {scope.available ? (
+          <div className="tile ring-tile reveal" data-tone="mint" style={stagger(1)}>
+            <div className="pring-wrap">
+              <ProgressRing value={ratio} label={`${scope.approved} of ${scope.total} requirements approved`} />
+              <span className="pring-num"><AnimatedValue text={`${Math.round(ratio * 100)}%`} /></span>
+            </div>
+            <div>
+              <div className="tile-label">Approved requirements</div>
+              <div className="tile-value"><AnimatedValue text={`${scope.approved} / ${scope.total}`} /></div>
+              <div className="tile-foot">
+                <span>{scope.needsReview} need review</span>
+                <ProvChip v={measured(scope.approved, 'ArchLens requirement ledger')} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="ring-tile reveal" style={stagger(1)}>
+            <ErrorTile label="Approved requirements" message={scope.error} onRetry={retry} />
+          </div>
+        )}
+
+        <div className="tile base-tile reveal" data-tone="violet" style={stagger(2)}>
+          <div className="tile-head">
+            <span className="tile-label">Frozen baseline</span>
+            <span className="tile-chip"><Lock /></span>
+          </div>
+          <div className={`tile-value ${scope.available && scope.latestBaseline ? '' : 'is-muted'}`}>
+            {scope.available && scope.latestBaseline ? `v${scope.latestBaseline.version}` : 'None yet'}
+          </div>
+          <div className="tile-foot">
+            <span>{scope.latestBaseline ? `Frozen ${when(scope.latestBaseline.createdAt)}` : 'Approve requirements, then freeze'}</span>
+            {scope.latestBaseline && <ProvChip v={measured(scope.latestBaseline.version, 'ArchLens snapshot')} />}
+          </div>
+        </div>
+      </div>
+
+      <Section title="Where this project stands" hint={`${data.project.name} · connected ${when(data.project.connectedAt)}`}>
+        <div className="kpi-row">
+          {jira.available ? (
+            <Metric label="Open Jira issues" tone="blue" icon={CircleDot} v={measured(jira.open, 'Jira search')} format={() => `${jira.open} / ${jira.total}`} />
+          ) : (
+            <ErrorTile label="Open Jira issues" message={jira.error} onRetry={retry} />
+          )}
+          {impact && (
+            <>
+              <Metric label="New scope" tone="violet" icon={Plus} v={impact.scope.added} />
+              <Metric label="Changed scope" tone="amber" icon={PenLine} v={impact.scope.modified} />
+              <Metric label="Skill gaps" tone="coral" icon={Flame} v={impact.skills.gaps} />
+              <Metric label="Affected Jira issues" tone="cyan" icon={GitBranch} v={impact.jira.affectedIssues} />
+            </>
+          )}
         </div>
       </Section>
 
-      {data.pendingDecisions.length > 0 && (
-        <Section title="Waiting for your decision">
-          <div className="space-y-2">
-            {data.pendingDecisions.map((p: any) => (
-              <button
-                key={p.id}
-                className="flex w-full items-center justify-between rounded-lg border bg-card p-3 text-left hover:bg-accent"
-                onClick={() => {
-                  setAnalysisId(p.id);
-                  goTab('simulator');
-                }}
-              >
-                <span>
-                  <span className="font-medium">{p.label ?? 'Change request'}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">{when(p.createdAt)}</span>
-                </span>
-                <span className="flex items-center gap-1 text-sm text-primary">
-                  Review plans <ArrowRight className="size-4" />
-                </span>
-              </button>
-            ))}
-          </div>
+      <ScopeAlerts />
+
+      {!(latest && impact) && (
+        <Section title="Latest change analysis" actions={<Button size="sm" variant="outline" onClick={() => goTab('analysis')}>Open Change Analysis</Button>}>
+          <Empty title="No analysis yet">Freeze a baseline, then paste a new client request on the Change Analysis tab to see what changes.</Empty>
         </Section>
       )}
-
-      <Section title="Latest change analysis" actions={<Button size="sm" variant="outline" onClick={() => goTab('analysis')}>Open Change Analysis</Button>}>
-        {latest && impact ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Metric label="New requirements" v={impact.scope.added} />
-            <Metric label="Modified requirements" v={impact.scope.modified} />
-            <Metric label="Skill gaps" v={impact.skills.gaps} />
-            <Metric label="Affected Jira issues" v={impact.jira.affectedIssues} />
-          </div>
-        ) : (
-          <Empty title="No analysis yet">Freeze a baseline, then paste a new client request on the Change Analysis tab to see what changes.</Empty>
-        )}
-      </Section>
 
       <Section title="Recent activity">
         {data.activity.length === 0 ? (
           <Empty title="Nothing has happened yet" />
         ) : (
-          <ul className="divide-y rounded-lg border">
+          <ul className="timeline rounded-lg border px-3 py-2">
             {data.activity.map((a: any, i: number) => (
-              <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <li key={i}>
                 <span>{a.message}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{when(a.at)}</span>
+                <time>{when(a.at)}</time>
               </li>
             ))}
           </ul>
@@ -125,16 +217,6 @@ export function Overview({ data }: { data: any }) {
       <p className="text-xs text-muted-foreground">
         Every figure carries a <Badge variant="outline">Measured</Badge> / <Badge variant="outline">Calculated</Badge> / <Badge variant="outline">Assumption</Badge> / <Badge variant="outline">Unknown</Badge> label. Hover a label to see where it came from.
       </p>
-    </div>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-lg border bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold">{value}</div>
-      {note && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={note}>{note}</div>}
     </div>
   );
 }

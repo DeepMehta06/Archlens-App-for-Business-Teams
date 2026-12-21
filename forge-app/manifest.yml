@@ -234,7 +234,7 @@ remotes:
       - compute
 resources:
   - key: main
-    path: static/ui/build
+    path: static/ui/dist
   - key: agent-prompt
     path: resources/agent
 permissions:

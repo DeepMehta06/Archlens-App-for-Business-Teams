@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
-import { AlertTriangle, Inbox, Loader2, RefreshCw } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import type { Valued, ValueKind } from '../../../../src/domain/provenance';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyArt } from '@/components/art';
+import { AnimatedValue } from '@/components/motion';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { valueText } from '@/lib/format';
 import type { ApiError } from '@/lib/api';
@@ -34,21 +36,26 @@ export function ProvChip({ v }: { v: Valued<unknown> }) {
   );
 }
 
-export function Metric({ label, v, suffix, format }: { label: string; v: Valued<any>; suffix?: string; format?: (v: Valued<any>) => string }) {
+export type Tone = 'violet' | 'blue' | 'cyan' | 'amber' | 'coral' | 'mint' | 'pink' | 'error';
+
+/** A coloured metric tile. The icon chip and tone come from the caller; the provenance chip is always shown. */
+export function Metric({ label, v, suffix, format, tone = 'violet', icon: Icon }: { label: string; v: Valued<any>; suffix?: string; format?: (v: Valued<any>) => string; tone?: Tone; icon?: ComponentType<{ className?: string }> }) {
+  const text = format ? format(v) : valueText(v, suffix);
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 flex items-baseline justify-between gap-2">
-        <span className={`text-2xl font-semibold ${v.value === null ? 'text-muted-foreground' : ''}`}>{format ? format(v) : valueText(v, suffix)}</span>
-        <ProvChip v={v} />
+    <div className="tile" data-tone={tone}>
+      <div className="tile-head">
+        <span className="tile-label" title={label}>{label}</span>
+        {Icon && <span className="tile-chip"><Icon /></span>}
       </div>
+      <div className={`tile-value ${v.value === null ? 'is-muted' : ''}`}><AnimatedValue text={text} /></div>
+      <div className="tile-foot"><ProvChip v={v} /></div>
     </div>
   );
 }
 
 export function Section({ title, hint, actions, children }: { title: string; hint?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-6">
+    <section className="mb-7">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">{title}</h2>
@@ -63,8 +70,8 @@ export function Section({ title, hint, actions, children }: { title: string; hin
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-lg border border-dashed p-8 text-center">
-      <Inbox className="mb-2 size-6 text-muted-foreground" />
+    <div className="empty-state flex flex-col items-center rounded-lg border border-dashed p-8 text-center">
+      <EmptyArt />
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 max-w-md text-sm text-muted-foreground">{children}</div>}
     </div>

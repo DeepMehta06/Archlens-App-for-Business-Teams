@@ -20,3 +20,6 @@ forge-app/static/ui/build/
 .pytest_cache/
 
 .demo/
+
+forge-app/static/ui/.preview/
+forge-app/static/ui/dist/

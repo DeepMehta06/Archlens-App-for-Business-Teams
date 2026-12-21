@@ -24,8 +24,8 @@ export function Analytics() {
   }
 
   return (
-    <div>
-      <p className="mb-4 text-sm text-muted-foreground">
+    <div className="analytics-page">
+      <p className="analytics-intro mb-4 text-sm text-muted-foreground">
         Built only from recorded assessments and manager ratings ({a.evidence_points} data point{a.evidence_points === 1 ? '' : 's'}). Proficient means {a.gap_threshold}+ out of 100, AdiVirtus' gap threshold. A skill nobody has evidence for is not listed, and nobody is scored as zero for it.
       </p>
 
@@ -40,23 +40,23 @@ export function Analytics() {
         <Empty title="No skill evidence recorded yet">Add manager ratings on the Team Capabilities tab or send assessments from the Assessments tab.</Empty>
       ) : (
         <>
-          <div className="mb-6 grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border p-3">
+          <div className="analytics-grid mb-6 grid gap-4 lg:grid-cols-2">
+            <div className="analytics-panel rounded-lg border p-4">
               <div className="mb-1 text-sm font-semibold">Competency distribution</div>
               <p className="mb-2 text-xs text-muted-foreground">How many recorded skill ratings fall in each AdiVirtus level.</p>
               <div className="h-56" role="img" aria-label="Bar chart of skill ratings by competency level">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={a.distribution}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="level" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <ChartTooltip />
-                    <Bar dataKey="count" name="Ratings" radius={[4, 4, 0, 0]} fill="#5847eb" shape={(props: any) => <rect {...props} fill={BAND_COLOR[props.payload.level] ?? '#5847eb'} rx={4} />} />
+                    <CartesianGrid stroke="rgba(91,77,153,.13)" strokeDasharray="4 6" vertical={false} />
+                    <XAxis dataKey="level" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#747b9b' }} />
+                    <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#747b9b' }} />
+                    <ChartTooltip cursor={{ fill: 'rgba(91,77,246,.05)' }} contentStyle={{ border: '1px solid rgba(80,72,135,.12)', borderRadius: 12, boxShadow: '0 12px 30px rgba(45,43,90,.12)', background: 'rgba(255,255,255,.94)' }} />
+                    <Bar dataKey="count" name="Ratings" radius={[8, 8, 3, 3]} fill="#5847eb" shape={(props: any) => <rect {...props} fill={BAND_COLOR[props.payload.level] ?? '#5847eb'} rx={8} />} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
-            <div className="rounded-lg border p-3">
+            <div className="analytics-panel rounded-lg border p-4">
               <div className="mb-1 text-sm font-semibold">By skill category</div>
               <p className="mb-2 text-xs text-muted-foreground">Average of the best score the team holds in each skill.</p>
               <div className="space-y-3">
@@ -79,7 +79,7 @@ export function Analytics() {
             ) : (
               <ul className="space-y-2">
                 {a.critical_gaps.map((c, i) => (
-                  <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+                  <li key={i} className="critical-gap-row flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
                     <Badge variant={c.kind === 'team_gap' ? 'danger' : 'caution'}>{c.kind === 'team_gap' ? 'Team gap' : 'Single point of failure'}</Badge>
                     <span className="font-medium">{c.skill}</span>
                     <span className="text-xs text-muted-foreground">{categoryLabel[c.category] ?? c.category}</span>
@@ -102,7 +102,7 @@ export function Analytics() {
           </Section>
 
           <Section title="Skill heatmap" hint="Rows are skills, columns are people. A dash means no evidence, which is unknown, not zero.">
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="heatmap-shell overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted text-left text-xs text-muted-foreground">
                   <tr>
@@ -131,7 +131,7 @@ export function Analytics() {
       <Section title="People">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {a.members.map((m) => (
-            <div key={m.account_id} className="rounded-lg border p-3">
+            <div key={m.account_id} className="person-card rounded-lg border p-3">
               <div className="flex items-center gap-2 font-medium"><Users className="size-4 text-muted-foreground" />{m.display_name}</div>
               <div className="mt-2 text-sm text-muted-foreground">
                 {m.evidence_points === 0 ? 'No evidence yet' : `${m.evidence_points} skill${m.evidence_points === 1 ? '' : 's'} rated · average ${m.average_competency}`}
