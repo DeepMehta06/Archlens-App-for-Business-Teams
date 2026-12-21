@@ -17,7 +17,7 @@ cd forge-app; npm run e2e
 If port 8001 or 8002 is busy, change it in `docker-compose.yml` and set `ARCHLENS_URL` / `ADIVIRTUS_URL`.
 
 ## Deployment (owner credentials required; not done)
-1. Host both backends over HTTPS, always on. Production values: `.env.example` (`APP_ENV=production`, `LLM_PROVIDER=gemini` with a free `GEMINI_API_KEY`, `FORGE_AUTH_MODE=atlassian`, `EXPOSE_LEGACY_API=false`). The services refuse to start with unsafe settings. Verify the `ideal_skill_matrix` foreign keys first (PLAN.md section 9).
+1. Host both backends over HTTPS, always on. Production values: `.env.example` (`APP_ENV=production`, `LLM_PROVIDER=gemini` with a free `GEMINI_API_KEY`, `FORGE_AUTH_MODE=atlassian`, `EXPOSE_LEGACY_API=false`). The services refuse to start with unsafe settings. For a new Supabase project run `services/adivirtus/backend/supabase_schema.sql` in its SQL editor (it has no foreign keys on user ids, which settles PLAN.md section 9), then `python seed_supabase.py` (taxonomy and embeddings; needs `supabase>=2.2x` for the new `sb_secret_` keys).
 2. `npm i -g @forge/cli@latest`, `forge login`.
 3. `forge register`, then put the app id in `forge-app/manifest.yml` and set `FORGE_APP_ID` on both backends.
 4. Replace the two `remotes[].baseUrl` values (`*.invalid`) with the hosted URLs.

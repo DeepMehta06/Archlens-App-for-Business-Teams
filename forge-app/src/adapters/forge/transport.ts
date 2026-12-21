@@ -18,7 +18,9 @@ export class ForgeRemoteTransport implements RemoteTransport {
     try {
       body = text ? JSON.parse(text) : null;
     } catch {
-      body = { message: text.slice(0, 300) };
+      // A proxy or gateway error page (HTML), not our API: keep it out of the user-facing message.
+      console.warn(`${remote} returned a non-JSON ${response.status} for ${req.path}: ${text.slice(0, 200)}`);
+      body = null;
     }
     return { status: response.status, body };
   }

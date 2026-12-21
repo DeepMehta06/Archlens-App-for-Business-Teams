@@ -233,7 +233,10 @@ async function call<T>(transport: RemoteTransport, remote: 'archlens' | 'adivirt
     const body = (response.body ?? {}) as Record<string, any>;
     const detail = body.detail ?? body;
     const code = typeof detail?.error_code === 'string' ? detail.error_code : `http_${response.status}`;
-    const message = typeof detail?.message === 'string' ? detail.message : `${remote} returned HTTP ${response.status}`;
+    const fallback = response.status >= 500
+      ? `The ${remote} service is unavailable right now (HTTP ${response.status}). Try again shortly.`
+      : `${remote} returned HTTP ${response.status}`;
+    const message = typeof detail?.message === 'string' ? detail.message : fallback;
     throw new RemoteError(remote, response.status, code, message);
   }
   const parsed = schema.safeParse(response.body);

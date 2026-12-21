@@ -35,7 +35,7 @@ Caveats specific to these features:
 
 ## Language model: Gemini (free tier) instead of OpenAI
 
-- **ArchLens:** `LLM_PROVIDER=gemini` with `GEMINI_API_KEY` (new first-class provider; defaults `gemini-2.5-flash` and `gemini-embedding-001`). Gemini is called through its OpenAI-compatible endpoint. Structured output uses JSON mode with the schema in the prompt plus ArchLens' existing validate-and-retry, because Gemini's strict JSON-schema mode can reject schemas Pydantic produces.
+- **ArchLens:** `LLM_PROVIDER=gemini` with `GEMINI_API_KEY` (new first-class provider; defaults `gemini-3.5-flash-lite` and `gemini-embedding-001`). Gemini is called through its OpenAI-compatible endpoint. Structured output uses JSON mode with the schema in the prompt plus ArchLens' existing validate-and-retry, because Gemini's strict JSON-schema mode can reject schemas Pydantic produces.
 - **AdiVirtus:** `LLM_PROVIDER=gemini` in settings points the existing OpenAI client at the Gemini endpoint (via `OPENAI_BASE_URL`), so the original skill-matrix code runs unchanged apart from two hard-coded model names that now read `ADIVIRTUS_CHAT_MODEL` / `ADIVIRTUS_EMBED_MODEL` (defaults unchanged: gpt-4o, ada-002). Embeddings request 1536 dimensions to fit the existing `vector(1536)` columns.
 - **Thinking models:** `reasoning_effort=none` is sent for Gemini so hidden reasoning tokens cannot eat `max_tokens` and truncate the JSON.
 - **ADDIE learning paths:** AdiVirtus' own prompt builders and result validator are reused, but the prompt is sent straight to the model instead of through CrewAI (one JSON completion, same on both providers). The source is reported as `addie_prompt`.

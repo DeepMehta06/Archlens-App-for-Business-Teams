@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     OPENAI_TIMEOUT_SECONDS: int = 120
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_EMBED_MODEL: Optional[str] = "gemini-embedding-001"
 
     FORGE_ENABLED: bool = False

@@ -224,7 +224,7 @@ class ProviderTests(TestCase):
     def env(self):
         from unittest import mock
 
-        return mock.patch.dict("os.environ", {"ADIVIRTUS_CHAT_MODEL": "gemini-2.5-flash", "ADIVIRTUS_REASONING_EFFORT": "none", "OPENAI_API_KEY": "test-key"})
+        return mock.patch.dict("os.environ", {"ADIVIRTUS_CHAT_MODEL": "gemini-3.5-flash-lite", "ADIVIRTUS_REASONING_EFFORT": "none", "OPENAI_API_KEY": "test-key"})
 
     @override_settings(ADIVIRTUS_LOCAL_BACKENDS=False)
     def test_questions_use_the_configured_model_and_json_mode(self):
@@ -234,7 +234,7 @@ class ProviderTests(TestCase):
         with self.env(), patcher:
             questions = generation.generate_questions({"skill_name": "Payment Systems", "required_level": 80}, 5, "ctx")
         self.assertEqual(len(questions), 5)
-        self.assertEqual(calls[0]["model"], "gemini-2.5-flash")
+        self.assertEqual(calls[0]["model"], "gemini-3.5-flash-lite")
         self.assertEqual(calls[0]["reasoning_effort"], "none")
         self.assertEqual(calls[0]["response_format"], {"type": "json_object"})
 
@@ -259,7 +259,7 @@ class ProviderTests(TestCase):
         prompt = calls[0]["messages"][0]["content"]
         self.assertIn("ADDIE", prompt)
         self.assertIn("Financial Regulations", prompt)
-        self.assertEqual(calls[0]["model"], "gemini-2.5-flash")
+        self.assertEqual(calls[0]["model"], "gemini-3.5-flash-lite")
 
     @override_settings(ADIVIRTUS_LOCAL_BACKENDS=False)
     def test_learning_path_without_nodes_is_an_error(self):

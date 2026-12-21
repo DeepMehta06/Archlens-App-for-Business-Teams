@@ -200,7 +200,7 @@ if LLM_PROVIDER == 'gemini':
         os.environ['OPENAI_API_KEY'] = os.environ['GEMINI_API_KEY']
     os.environ['OPENAI_BASE_URL'] = _gemini_url
     os.environ['OPENAI_API_BASE'] = _gemini_url
-    os.environ.setdefault('ADIVIRTUS_CHAT_MODEL', os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'))
+    os.environ.setdefault('ADIVIRTUS_CHAT_MODEL', os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite'))
     os.environ.setdefault('ADIVIRTUS_EMBED_MODEL', os.getenv('GEMINI_EMBED_MODEL', 'gemini-embedding-001'))
     os.environ.setdefault('ADIVIRTUS_EMBED_DIMENSIONS', '1536')
     # Gemini's thinking tokens would otherwise count against max_tokens and truncate the JSON

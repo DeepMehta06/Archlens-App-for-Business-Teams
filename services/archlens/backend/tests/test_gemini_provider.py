@@ -39,7 +39,7 @@ async def test_gemini_requests_use_its_endpoint_key_model_and_json_mode():
     assert answer == Answer(verdict="ok", confidence=0.9)
     assert seen["url"] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     assert seen["auth"] == "Bearer test-gemini-key"
-    assert seen["body"]["model"] == "gemini-2.5-flash"
+    assert seen["body"]["model"] == "gemini-3.5-flash-lite"
     assert seen["body"]["response_format"] == {"type": "json_object"}
     system = seen["body"]["messages"][0]
     assert system["role"] == "system" and '"verdict"' in system["content"]
