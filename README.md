@@ -343,7 +343,7 @@ erDiagram
 | Forge app | TypeScript, zod, ports and adapters, vitest |
 | UI | React 19, Vite, Tailwind v4, shadcn-style components, GSAP, Lenis, PDFKit |
 | Services | FastAPI with async SQLAlchemy and SQLite; Django REST with Supabase |
-| AI | Google Gemini (`gemini-3.5-flash-lite`) |
+| AI | Google Gemini (`gemini-3.5-flash-lite`) in production; the ArchLens service also supports Ollama and OpenAI |
 | Hosting | Docker image on GitHub Container Registry, one Azure VM, Caddy |
 
 ## 10. Security and privacy

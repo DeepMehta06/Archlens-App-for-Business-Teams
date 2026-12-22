@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="ArchLens",
-    description="Evidence-backed scope ledger for client conversations, powered by local Gemma.",
+    description="Evidence-backed scope ledger for client conversations, with a configurable model provider.",
     version=settings.APP_VERSION,
     lifespan=lifespan,
 )

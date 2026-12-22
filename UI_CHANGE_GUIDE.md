@@ -57,8 +57,7 @@ bash ../scripts/forge.sh deploy -e development      # or plain `forge deploy -e 
 - If you changed `manifest.yml` scopes or backend URLs, also run `bash ../scripts/forge.sh install --upgrade -e development`.
   A changed backend URL is a "major version" change: deploy asks you to approve it with
   `--approve MAJOR_VERSION_RULE`.
-- Backend code changed? Deploy that backend too: `fly deploy --app archlens-api` (from `services/archlens/backend`) or
-  `fly deploy --app skills-api` (from `services/skills/backend`).
+- Backend code changed? Rebuild and ship the combined image: see [`DEPLOYMENT_RUNBOOK.md`](DEPLOYMENT_RUNBOOK.md).
 - Tell the team before you deploy: one `development` environment, the last deploy wins.
 
 ## 5. Before you commit
