@@ -4,7 +4,7 @@
 
 <br/>
 
-**The client says _“bas ye bhi add kar do.”_ ArchLens shows what was agreed, what changed, and whether your team can deliver it, with a quote for every claim and a label on every number.**
+**The client says _“Can you just add this too?”_ ArchLens shows what was agreed, what changed, and whether your team can deliver it, with a quote for every claim and a label on every number.**
 
 ![Atlassian Forge](https://img.shields.io/badge/Atlassian-Forge-0052CC?style=flat-square&logo=atlassian&logoColor=white)
 ![Rovo agent](https://img.shields.io/badge/Rovo-agent%20%2B%2010%20actions-47796B?style=flat-square)
@@ -49,7 +49,7 @@
 
 Every delivery team has received this message:
 
-> _“Doctor ji ne bola hai ki patients ke liye loyalty points bhi chahiye. Timeline ab 12 weeks kar do, 8 weeks mein nahi hoga. Video consultation bhi add kar dena please.”_
+> _“The doctor says patients need loyalty points too. Make the timeline 12 weeks, it can’t be done in 8. And please add video consultation as well.”_
 
 | What the team needs to know | What usually happens |
 |---|---|
@@ -212,7 +212,7 @@ Close a gap with a structured path. Progress is labelled _Calculated_; only a ne
 | `get-team-analytics` | “Where is the team thin?” | Distribution and critical gaps. |
 | `get-learning-plans` | “What learning plans exist?” | Paths with progress and projected levels. |
 | `check-issue-scope` | “Is PAY-12 in the approved scope?” | Compares one issue with the baseline. |
-| `draft-client-reply` | “Draft a Hinglish reply.” | A short reply from verified findings, with no prices or dates. |
+| `draft-client-reply` | “Draft a reply to the client.” | A short reply from verified findings, with no prices or dates. |
 | `suggest-assignee` | “Who can do this work?” | Ranks the team from recorded evidence. |
 | `get-scope-alerts` | “Any scope drift?” | Issues flagged when they were created. |
 
@@ -240,7 +240,7 @@ flowchart LR
     D -- no --> F["Citation dropped<br/>shown as unverified"]
 ```
 
-Hedged statements (_maybe_, _shayad_, _pakka nahi_) are downgraded to **tentative** and never presented as agreed.
+Hedged statements (_maybe_, _probably_, _not sure yet_) are downgraded to **tentative** and never presented as agreed.
 
 ### Impact rules
 
