@@ -5,6 +5,8 @@ key to the ArchLens project owned by that installation, and then calls the exist
 route functions and services. Long model work (ingestion, comparison) runs as a job so the
 request returns well inside Forge Remote's 25 second limit; callers poll the job.
 """
+import base64
+import binascii
 import re
 from typing import Any, Literal, Optional
 
@@ -40,6 +42,7 @@ from app.services.embeddings import EmbeddingService
 from app.services.evidence_verification import quote_from_units, resolve_units
 from app.services.hybrid_retrieval import Retriever
 from app.services.jobs import create_job, update_job
+from app.services.media_ingestion import AUDIO_PROMPT, IMAGE_PROMPT, PDF_PROMPT
 from app.services.ollama_client import OllamaError
 from app.services.source_ingestion import create_text_source, process_source
 
@@ -95,6 +98,19 @@ class CompareJobIn(BaseModel):
 class ClientReplyIn(BaseModel):
     language: Literal["english", "hinglish"] = "english"
     stance: Optional[str] = Field(default=None, max_length=500)
+
+
+MAX_UPLOAD_BYTES = 350_000
+
+
+class TranscriptIn(BaseModel):
+    data_base64: str = Field(min_length=1, max_length=MAX_UPLOAD_BYTES * 4 // 3 + 4)
+    format: Literal["wav", "mp3", "ogg", "m4a", "aac", "flac", "pdf", "png", "jpg", "webp"]
+
+
+class TranscriptOut(BaseModel):
+    text: str
+    model: str
 
 
 class ClientReplyOut(BaseModel):
@@ -518,6 +534,31 @@ async def get_change_report(
         invalid_ids_removed=int(report.results_json.get("invalid_ids_removed", 0)),
         retrieval_mode=report.results_json.get("retrieval_mode"),
     )
+
+
+@router.post("/projects/{jira_key}/transcripts", response_model=TranscriptOut)
+async def transcribe_file(
+    jira_key: str,
+    body: TranscriptIn,
+    ctx: ForgeContext = Depends(forge_context),
+    session: AsyncSession = Depends(get_db),
+    llm=Depends(get_llm),
+) -> TranscriptOut:
+    await _link(session, ctx, jira_key)
+    if not hasattr(llm, "transcribe"):
+        raise _error(422, "transcription_unavailable", "Reading this file needs a hosted model; this server is not using one.")
+    try:
+        data = base64.b64decode(body.data_base64, validate=True)
+    except binascii.Error:
+        raise _error(400, "invalid_file", "The file could not be read.")
+    prompt = IMAGE_PROMPT if body.format in ("png", "jpg", "webp") else PDF_PROMPT if body.format == "pdf" else AUDIO_PROMPT
+    try:
+        text = await llm.transcribe(data, body.format, prompt)
+    except OllamaError as exc:
+        raise _error(502, "model_unavailable", str(exc)[:300])
+    if not text or text.casefold() == "[no speech]":
+        raise _error(422, "nothing_found", "No speech or readable text was found in the file.")
+    return TranscriptOut(text=text, model=llm.model)
 
 
 @router.post("/projects/{jira_key}/change-reports/{report_id}/client-reply", response_model=ClientReplyOut)

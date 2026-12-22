@@ -6,6 +6,7 @@ from ``OllamaClient`` unchanged and only replaces the transport, so every servic
 calls the model behaves the same whichever provider is configured.
 """
 import asyncio
+import base64
 import json
 import time
 from collections.abc import AsyncIterator
@@ -29,6 +30,8 @@ logger = get_logger(__name__)
 TRANSIENT_STATUSES = (429, 500, 502, 503, 504)
 RETRY_DELAYS = (1.0, 3.0, 8.0)  # seconds between attempts; tests set this to ()
 
+
+MEDIA_TYPES = {"m4a": "audio/mp4", "pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 
 class OpenAIClient(OllamaClient):
     def __init__(self, settings: Optional[Settings] = None, http: Optional[httpx.AsyncClient] = None):
@@ -58,11 +61,13 @@ class OpenAIClient(OllamaClient):
     def _key_name(self) -> str:
         return "GEMINI_API_KEY" if self._gemini else "OPENAI_API_KEY"
 
-    async def _post_openai(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _post_openai(
+        self, path: str, payload: dict[str, Any], headers: Optional[dict[str, str]] = None
+    ) -> dict[str, Any]:
         response = None
         for attempt in range(len(RETRY_DELAYS) + 1):
             try:
-                response = await self._client().post(f"{self._base}{path}", json=payload, headers=self._headers())
+                response = await self._client().post(f"{self._base}{path}", json=payload, headers=headers or self._headers())
             except httpx.TimeoutException as exc:
                 raise OllamaTimeout("The hosted model timed out.") from exc
             except (httpx.HTTPError, OSError) as exc:
@@ -130,6 +135,34 @@ class OpenAIClient(OllamaClient):
                 "json_schema": {"name": str(schema.get("title", "output"))[:64], "schema": schema, "strict": False},
             }
         return payload
+
+    async def transcribe(self, data: bytes, file_format: str, prompt: str) -> str:
+        encoded = base64.b64encode(data).decode("ascii")
+        if self._gemini:
+            # Gemini's OpenAI-compatible endpoint rejects ogg and m4a, which phones and WhatsApp record.
+            mime = MEDIA_TYPES.get(file_format, f"audio/{file_format}")
+            parts = [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": encoded}}]
+            key = self._headers()["Authorization"].removeprefix("Bearer ")
+            response = await self._post_openai(
+                f"/../models/{self.model}:generateContent",
+                {"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.0}},
+                headers={"x-goog-api-key": key},
+            )
+            candidates = response.get("candidates") or []
+            if not candidates:
+                raise OllamaBadResponse("The hosted model returned no transcript.")
+            return "".join(p.get("text", "") for p in (candidates[0].get("content") or {}).get("parts", [])).strip()
+        if file_format in MEDIA_TYPES and file_format != "m4a":
+            raise OllamaBadResponse("PDF and image files need the Gemini provider.")
+        content = [{"type": "text", "text": prompt}, {"type": "input_audio", "input_audio": {"data": encoded, "format": file_format}}]
+        response = await self._post_openai(
+            "/chat/completions",
+            {"model": self.model, "messages": [{"role": "user", "content": content}], "temperature": 0.0},
+        )
+        choices = response.get("choices") or []
+        if not choices:
+            raise OllamaBadResponse("The hosted model returned no transcript.")
+        return ((choices[0].get("message") or {}).get("content") or "").strip()
 
     async def chat(
         self,

@@ -40,6 +40,12 @@ AUDIO_PROMPT = (
 )
 
 
+PDF_PROMPT = (
+    "Extract all the text of this document exactly as written, keeping one paragraph or list item per line. "
+    "Do not translate, summarise or add anything."
+)
+
+
 class MediaError(ValueError):
     pass
 
