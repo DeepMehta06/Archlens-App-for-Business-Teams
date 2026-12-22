@@ -1,6 +1,6 @@
 /**
  * Delivery impact engine. Combines the ArchLens change report (what changed, with evidence),
- * AdiVirtus capability coverage (which skills are needed and who has them) and the live Jira
+ * ArchLens capability coverage (which skills are needed and who has them) and the live Jira
  * project (which work is affected) into one assessment. Pure function: same inputs, same output.
  *
  * Rules are deliberately simple and written down in RULES so a reviewer can check every
@@ -13,7 +13,7 @@ export const RULES = {
   issueMatchThreshold: 0.34,
   ruleIds: {
     contradiction: 'R1: an incoming request contradicts an approved, evidence-backed requirement',
-    missingSkill: 'R2: a required skill has no team member at or above the AdiVirtus gap threshold',
+    missingSkill: 'R2: a required skill has no team member at or above the ArchLens gap threshold',
     unassessedSkill: 'R3: a required skill has no assessment or rating for anyone on the team',
     ambiguous: 'R4: a change could not be classified against the baseline',
     activeWork: 'R5: the change touches Jira work that is already in progress or done',
@@ -196,14 +196,14 @@ export function assessImpact(input: {
     };
   });
 
-  const capRef = 'AdiVirtus capability analysis';
+  const capRef = 'ArchLens capability analysis';
   const summary = capability?.coverage.summary;
   const skillsBlock: ImpactAssessment['skills'] = capability
     ? {
-        required: calculated(summary!.required_skills, capRef, ['adivirtus.required']),
-        covered: calculated(summary!.covered, capRef, ['adivirtus.coverage']),
-        gaps: calculated(summary!.gap + summary!.missing + summary!.below_target, capRef, ['adivirtus.coverage']),
-        unassessed: calculated(summary!.unassessed, capRef, ['adivirtus.coverage'], 'No assessment or manager rating exists for these skills.'),
+        required: calculated(summary!.required_skills, capRef, ['skills.required']),
+        covered: calculated(summary!.covered, capRef, ['skills.coverage']),
+        gaps: calculated(summary!.gap + summary!.missing + summary!.below_target, capRef, ['skills.coverage']),
+        unassessed: calculated(summary!.unassessed, capRef, ['skills.coverage'], 'No assessment or manager rating exists for these skills.'),
         coverageRatio:
           summary!.coverage_ratio === null
             ? unknown(capRef, 'No required skill has been assessed for anyone on the team.')
@@ -318,7 +318,7 @@ export function assessImpact(input: {
         rule: RULES.ruleIds.unassessedSkill,
         severity: 'medium',
         title: `${skill.name}: team capability unknown`,
-        detail: 'Rate the team or run an AdiVirtus assessment for this skill.',
+        detail: 'Rate the team or run an Skill assessment for this skill.',
         findingIds: skill.required_by,
         evidence: [],
       });

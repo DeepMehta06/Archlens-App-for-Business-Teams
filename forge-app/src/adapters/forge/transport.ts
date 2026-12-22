@@ -3,7 +3,7 @@ import { invokeRemote } from '@forge/api';
 import type { RemoteRequest, RemoteResponse, RemoteTransport } from '../../ports';
 
 export class ForgeRemoteTransport implements RemoteTransport {
-  async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
+  async request(remote: 'archlens' | 'skills', req: RemoteRequest): Promise<RemoteResponse> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (req.body !== undefined) headers['Content-Type'] = 'application/json';
     if (req.idempotencyKey) headers['Idempotency-Key'] = req.idempotencyKey;

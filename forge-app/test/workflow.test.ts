@@ -72,7 +72,7 @@ describe('workflow', () => {
     expect(log.find((a) => a.type === 'jira.change_request_created')?.refs).toMatchObject({ decisionId: decision.id, issueKey });
   });
 
-  it('keeps the ArchLens result when AdiVirtus fails, then recovers on retry', async () => {
+  it('keeps the ArchLens result when ArchLens fails, then recovers on retry', async () => {
     const { wf, remotes } = await setup();
     await baseline(wf);
     remotes.failNext.capability = 'OpenAI unavailable';

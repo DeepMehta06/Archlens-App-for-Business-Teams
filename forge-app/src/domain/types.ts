@@ -1,4 +1,4 @@
-/** Shapes exchanged with the ArchLens and AdiVirtus Forge adapters and with Jira. */
+/** Shapes exchanged with the ArchLens and ArchLens Forge adapters and with Jira. */
 
 export type Classification = 'already_covered' | 'new_requirement' | 'contradiction' | 'unclear';
 export type ScopeChangeType = 'unchanged' | 'addition' | 'modification' | 'ambiguous';
@@ -100,7 +100,7 @@ export interface CapabilityResult {
       account_id: string;
       display_name: string;
       assessed_skills: number;
-      adivirtus_gaps: Array<{ skill: string; competency: number; required_level: number; gap: number }>;
+      skills_gaps: Array<{ skill: string; competency: number; required_level: number; gap: number }>;
       average_competency: number | null;
       skills?: Record<string, { competency: number; sources: string[] }>;
     }>;

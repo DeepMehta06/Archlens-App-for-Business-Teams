@@ -68,6 +68,7 @@ const question = z.object({
   reason: z.string(),
   priority: z.string(),
   status: z.string(),
+  created_at: z.string().optional(),
 });
 export type Question = z.infer<typeof question>;
 
@@ -92,9 +93,9 @@ export type CapabilityJob = z.infer<typeof capabilityJob> & { result: Capability
 const teamMember = z.object({
   account_id: z.string(),
   display_name: z.string(),
-  adivirtus_user_id: z.string().nullable(),
+  skills_user_id: z.string().nullable(),
   skills: z.array(
-    z.object({ skill_id: z.string(), skill_name: z.string(), competency: z.number(), source: z.string(), level: z.string() }),
+    z.object({ skill_id: z.string(), skill_name: z.string(), competency: z.number(), source: z.string(), level: z.string(), updated_at: z.string().optional() }),
   ),
 });
 export type TeamMemberRecord = z.infer<typeof teamMember>;
@@ -222,7 +223,7 @@ const teamAnalytics = z.object({
 });
 export type TeamAnalytics = z.infer<typeof teamAnalytics>;
 
-async function call<T>(transport: RemoteTransport, remote: 'archlens' | 'adivirtus', req: RemoteRequest, schema: z.ZodType<T>): Promise<T> {
+async function call<T>(transport: RemoteTransport, remote: 'archlens' | 'skills', req: RemoteRequest, schema: z.ZodType<T>): Promise<T> {
   let response;
   try {
     response = await transport.request(remote, req);
@@ -258,7 +259,7 @@ export class RelinkingTransport implements RemoteTransport {
 
   constructor(private readonly inner: RemoteTransport) {}
 
-  async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
+  async request(remote: 'archlens' | 'skills', req: RemoteRequest): Promise<RemoteResponse> {
     const response = await this.inner.request(remote, req);
     const key = /^\/forge\/v1\/projects\/([^/]+)/.exec(req.path)?.[1];
     const detail = ((response.body ?? {}) as Record<string, any>).detail as Record<string, any> | undefined;
@@ -333,6 +334,11 @@ export class ArchLensClient {
       z.object({ job, replayed: z.boolean() }));
   }
 
+  transcribeFile(key: string, body: { data_base64: string; format: string }) {
+    return call(this.transport, 'archlens', { method: 'POST', path: `${p(key)}/transcripts`, body },
+      z.object({ text: z.string(), model: z.string() }));
+  }
+
   draftClientReply(key: string, reportId: string, body: { language: 'english' | 'hinglish'; stance?: string }) {
     return call(this.transport, 'archlens', { method: 'POST', path: `${p(key)}/change-reports/${encodeURIComponent(reportId)}/client-reply`, body },
       z.object({ draft: z.string(), language: z.string(), model: z.string(), note: z.string() }));
@@ -344,7 +350,7 @@ export class ArchLensClient {
   }
 }
 
-export class AdiVirtusClient {
+export class SkillsClient {
   constructor(private readonly transport: RemoteTransport) {}
 
   createCapabilityJob(body: {
@@ -352,69 +358,69 @@ export class AdiVirtusClient {
     requirements: Array<{ id: string; title?: string; text: string }>;
     team_account_ids: string[];
   }, idempotencyKey: string) {
-    return call(this.transport, 'adivirtus', { method: 'POST', path: '/forge/v1/capability-jobs', body, idempotencyKey },
+    return call(this.transport, 'skills', { method: 'POST', path: '/forge/v1/capability-jobs', body, idempotencyKey },
       z.object({ job: capabilityJob, replayed: z.boolean() })) as Promise<{ job: CapabilityJob; replayed: boolean }>;
   }
 
   getCapabilityJob(jobId: string) {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/capability-jobs/${encodeURIComponent(jobId)}` }, capabilityJob) as Promise<CapabilityJob>;
+    return call(this.transport, 'skills', { method: 'GET', path: `/forge/v1/capability-jobs/${encodeURIComponent(jobId)}` }, capabilityJob) as Promise<CapabilityJob>;
   }
 
   listTeamMembers() {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/team-members' }, z.array(teamMember));
+    return call(this.transport, 'skills', { method: 'GET', path: '/forge/v1/team-members' }, z.array(teamMember));
   }
 
-  putTeamMember(accountId: string, body: { display_name: string; adivirtus_user_id?: string | null }) {
-    return call(this.transport, 'adivirtus', { method: 'PUT', path: `/forge/v1/team-members/${encodeURIComponent(accountId)}`, body },
+  putTeamMember(accountId: string, body: { display_name: string; skills_user_id?: string | null }) {
+    return call(this.transport, 'skills', { method: 'PUT', path: `/forge/v1/team-members/${encodeURIComponent(accountId)}`, body },
       z.object({ account_id: z.string(), display_name: z.string(), created: z.boolean() }));
   }
 
   putMemberSkills(accountId: string, skills: Array<{ skill_name: string; competency: number; skill_id?: string }>) {
-    return call(this.transport, 'adivirtus', { method: 'PUT', path: `/forge/v1/team-members/${encodeURIComponent(accountId)}/skills`, body: { skills } },
+    return call(this.transport, 'skills', { method: 'PUT', path: `/forge/v1/team-members/${encodeURIComponent(accountId)}/skills`, body: { skills } },
       z.object({ account_id: z.string(), updated: z.number() }));
   }
 
   taxonomy() {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/taxonomy' },
+    return call(this.transport, 'skills', { method: 'GET', path: '/forge/v1/taxonomy' },
       z.array(z.object({ skill_id: z.string(), name: z.string(), category: z.string(), subcategory: z.string().nullable().optional() })));
   }
 
   teamAnalytics(accountIds: string[]) {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/team-analytics?account_ids=${encodeURIComponent(accountIds.join(','))}` }, teamAnalytics);
+    return call(this.transport, 'skills', { method: 'GET', path: `/forge/v1/team-analytics?account_ids=${encodeURIComponent(accountIds.join(','))}` }, teamAnalytics);
   }
 
   createAssessment(body: { account_id: string; title?: string; context?: string; skills: Array<{ skill_name: string; category?: string; required_level?: number }> }, idempotencyKey: string) {
-    return call(this.transport, 'adivirtus', { method: 'POST', path: '/forge/v1/assessments', body, idempotencyKey }, z.object({ assessment, replayed: z.boolean() }));
+    return call(this.transport, 'skills', { method: 'POST', path: '/forge/v1/assessments', body, idempotencyKey }, z.object({ assessment, replayed: z.boolean() }));
   }
 
   listAssessments() {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/assessments' }, z.array(assessment));
+    return call(this.transport, 'skills', { method: 'GET', path: '/forge/v1/assessments' }, z.array(assessment));
   }
 
   getAssessment(id: string) {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/assessments/${encodeURIComponent(id)}` }, assessment);
+    return call(this.transport, 'skills', { method: 'GET', path: `/forge/v1/assessments/${encodeURIComponent(id)}` }, assessment);
   }
 
   submitAssessment(id: string, answers: Record<string, number>) {
-    return call(this.transport, 'adivirtus', { method: 'POST', path: `/forge/v1/assessments/${encodeURIComponent(id)}/submit`, body: { answers } }, z.object({ assessment, replayed: z.boolean() }));
+    return call(this.transport, 'skills', { method: 'POST', path: `/forge/v1/assessments/${encodeURIComponent(id)}/submit`, body: { answers } }, z.object({ assessment, replayed: z.boolean() }));
   }
 
   createLearningPath(
     body: { account_id: string; skill_name: string; category?: string; current_competency: number; target_competency: number; priority?: string; context?: string; root_problem?: string },
     idempotencyKey: string,
   ) {
-    return call(this.transport, 'adivirtus', { method: 'POST', path: '/forge/v1/learning-paths', body, idempotencyKey }, z.object({ path: learningPath, replayed: z.boolean() }));
+    return call(this.transport, 'skills', { method: 'POST', path: '/forge/v1/learning-paths', body, idempotencyKey }, z.object({ path: learningPath, replayed: z.boolean() }));
   }
 
   listLearningPaths() {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: '/forge/v1/learning-paths' }, z.array(learningPath));
+    return call(this.transport, 'skills', { method: 'GET', path: '/forge/v1/learning-paths' }, z.array(learningPath));
   }
 
   getLearningPath(id: string) {
-    return call(this.transport, 'adivirtus', { method: 'GET', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}` }, learningPath);
+    return call(this.transport, 'skills', { method: 'GET', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}` }, learningPath);
   }
 
   setLearningProgress(id: string, completedNodes: number[]) {
-    return call(this.transport, 'adivirtus', { method: 'PUT', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}/progress`, body: { completed_nodes: completedNodes } }, learningPath);
+    return call(this.transport, 'skills', { method: 'PUT', path: `/forge/v1/learning-paths/${encodeURIComponent(id)}/progress`, body: { completed_nodes: completedNodes } }, learningPath);
   }
 }

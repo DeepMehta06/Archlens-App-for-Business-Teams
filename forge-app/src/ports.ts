@@ -43,7 +43,7 @@ export interface RemoteResponse {
 }
 
 export interface RemoteTransport {
-  request(remote: 'archlens' | 'adivirtus', request: RemoteRequest): Promise<RemoteResponse>;
+  request(remote: 'archlens' | 'skills', request: RemoteRequest): Promise<RemoteResponse>;
 }
 
 export interface Clock {

@@ -51,5 +51,5 @@ createServer(async (req, res) => {
     res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: false, error: { code: 'bad_request', message: (err as Error).message } }));
   }
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`ArchLens local dev: http://127.0.0.1:${PORT}  (project ${PROJECT_KEY}, MOCK Jira, backends ${URLS.archlens} ${URLS.adivirtus})`);
+  console.log(`ArchLens local dev: http://127.0.0.1:${PORT}  (project ${PROJECT_KEY}, MOCK Jira, backends ${URLS.archlens} ${URLS.skills})`);
 });

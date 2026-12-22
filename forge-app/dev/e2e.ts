@@ -1,6 +1,6 @@
 /**
  * Local end-to-end run against the real Docker backends (ArchLens with the fixture model,
- * AdiVirtus with local Supabase/OpenAI stand-ins), mock Jira and file storage. Every call goes
+ * ArchLens with local Supabase/OpenAI stand-ins), mock Jira and file storage. Every call goes
  * through the same resolver dispatch the Forge UI uses. Exits non-zero on the first failure.
  *
  *   docker compose up -d --build   (from the project root)
@@ -92,7 +92,7 @@ async function main() {
 
   const skills = view.capability.coverage.skills;
   assert(skills.length > 0, 'no required skills');
-  ok('7 required skills (AdiVirtus)', skills.map((s: any) => `${s.name}≥${s.required_level}`).join(', '));
+  ok('7 required skills', skills.map((s: any) => `${s.name}≥${s.required_level}`).join(', '));
   ok('8 team skill gaps', skills.map((s: any) => `${s.name}: ${s.status}`).join('; '));
 
   const affected = view.outputs.impact.changes.flatMap((c: any) => c.affectedIssues.map((i: any) => `${i.key}(${i.reason.kind})`));

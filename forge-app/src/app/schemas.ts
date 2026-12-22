@@ -25,6 +25,7 @@ export const schemas = {
   overview: z.object({}).strict(),
   connectProject: z.object({ myName: z.string().max(120).optional() }).strict(),
   addScopeDocument: z.object({ text: z.string().min(1).max(200_000), label: z.string().min(1).max(200), me: z.string().max(120).optional(), requestId }).strict(),
+  transcribeFile: z.object({ dataBase64: z.string().min(1).max(466_672).regex(/^[A-Za-z0-9+/]+={0,2}$/), format: z.enum(['wav', 'mp3', 'ogg', 'm4a', 'aac', 'flac', 'pdf', 'png', 'jpg', 'webp']) }).strict(),
   scopeJob: z.object({ jobId: id }).strict(),
   ledger: z.object({}).strict(),
   ledgerItem: z.object({ itemId: id }).strict(),
@@ -53,6 +54,15 @@ export const schemas = {
     })
     .strict(),
   retryDecisionJira: z.object({ decisionId: id }).strict(),
+  recordClientConfirmation: z
+    .object({
+      decisionId: id,
+      agreedBy: z.string().trim().min(2).max(120),
+      agreedOn: z.string().date(),
+      words: z.string().trim().min(2).max(2000),
+    })
+    .strict(),
+  scopeReceipt: z.object({ decisionId: id }).strict(),
   decisions: z.object({}).strict(),
   workItems: z.object({}).strict(),
   teamAnalytics: z.object({}).strict(),

@@ -105,7 +105,7 @@ export async function getTeamCapability(wf: Workflow, ctx: Ctx, analysisId: stri
       rootProblems: (s.root_problems ?? []).map((r) => `${r.member}: ${r.text}`),
       businessImpact: s.business_impact ?? null,
     })),
-    note: 'unassessed means nobody on the team has an AdiVirtus assessment or manager rating for that skill; it is unknown, not zero.',
+    note: 'unassessed means nobody on the team has an Skill assessment or manager rating for that skill; it is unknown, not zero.',
   };
 }
 

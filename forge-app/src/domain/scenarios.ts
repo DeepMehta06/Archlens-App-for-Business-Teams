@@ -84,7 +84,7 @@ function skillOutcomes(impact: ImpactAssessment, assumptions: Assumptions, inclu
 
 function countSkills(outcomes: SkillOutcome[], trace: string[]): Scenario['skills'] {
   const kind = outcomes.some((o) => o.reason !== 'as assessed') ? 'assumption' : 'calculated';
-  const make = (n: number) => (kind === 'assumption' ? assumed(n, 'simulated skill outcomes', trace) : calculated(n, 'AdiVirtus coverage', trace));
+  const make = (n: number) => (kind === 'assumption' ? assumed(n, 'simulated skill outcomes', trace) : calculated(n, 'ArchLens coverage', trace));
   return {
     outcomes,
     covered: make(outcomes.filter((o) => o.outcome === 'covered').length),

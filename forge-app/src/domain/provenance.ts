@@ -1,6 +1,6 @@
 /**
  * Every number the product shows carries where it came from:
- * measured (read from Jira, ArchLens or AdiVirtus), calculated (derived by a documented rule
+ * measured (read from Jira, ArchLens), calculated (derived by a documented rule
  * from measured values), assumption (entered by a user), or unknown (not enough data).
  */
 export type ValueKind = 'measured' | 'calculated' | 'assumption' | 'unknown';

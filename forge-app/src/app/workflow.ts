@@ -1,7 +1,7 @@
 /**
  * The ArchLens decision workflow:
  * approved scope -> incoming change -> evidence-based scope analysis (ArchLens) ->
- * skill and capability analysis (AdiVirtus) -> delivery impact -> what-if scenarios ->
+ * skill and capability analysis -> delivery impact -> what-if scenarios ->
  * human decision -> Jira change request.
  *
  * Analyses advance through independent, resumable stages. Every remote call carries an
@@ -10,11 +10,14 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { suggestAssignees } from '../domain/assign';
+import { toPlainText } from '../domain/document';
+import { receiptDocument } from '../domain/documents';
+import { awaitingClient, latestConfirmation, staleEvidence } from '../domain/followup';
 import { assessImpact, changedFindings, findingId, type Assumptions } from '../domain/impact';
 import { recommend, simulate, type ScenarioId } from '../domain/scenarios';
 import type { CapabilityResult, ChangeReport, JiraIssue } from '../domain/types';
 import type { Clock, JiraPort, StoragePort } from '../ports';
-import { AdiVirtusClient, ArchLensClient, RemoteError } from '../remote/clients';
+import { SkillsClient, ArchLensClient, RemoteError } from '../remote/clients';
 import {
   keys,
   type ActivityRecord,
@@ -45,7 +48,7 @@ export interface Deps {
   jira: JiraPort;
   store: StoragePort;
   archlens: ArchLensClient;
-  adivirtus: AdiVirtusClient;
+  skills: SkillsClient;
   clock: Clock;
   budgetMs?: number;
   /** how long an event handler may wait for a comparison (events have no UI to resume from) */
@@ -223,7 +226,7 @@ export class Workflow {
     const project = await this.requireProject(ctx);
     const [users, members] = await Promise.all([
       this.deps.jira.listAssignableUsers(ctx.projectKey),
-      this.deps.adivirtus.listTeamMembers().catch((err) => {
+      this.deps.skills.listTeamMembers().catch((err) => {
         if (err instanceof RemoteError) return null;
         throw err;
       }),
@@ -241,7 +244,7 @@ export class Workflow {
     const users = new Map((await this.deps.jira.listAssignableUsers(ctx.projectKey)).map((u) => [u.accountId, u]));
     const unknownIds = accountIds.filter((id) => !users.has(id));
     if (unknownIds.length) throw new WorkflowError('unknown_users', 'Pick team members from people assignable in this Jira project.');
-    for (const id of accountIds) await this.deps.adivirtus.putTeamMember(id, { display_name: users.get(id)!.displayName });
+    for (const id of accountIds) await this.deps.skills.putTeamMember(id, { display_name: users.get(id)!.displayName });
     project.teamAccountIds = [...new Set(accountIds)];
     await this.saveProject(project);
     await this.log(ctx, 'team.updated', `Team set to ${project.teamAccountIds.length} member(s)`);
@@ -251,14 +254,14 @@ export class Workflow {
   async rateSkills(ctx: Ctx, accountId: string, skills: Array<{ skillName: string; competency: number }>) {
     const project = await this.requireProject(ctx);
     if (!project.teamAccountIds.includes(accountId)) throw new WorkflowError('not_team_member', 'Add this person to the team first.');
-    const result = await this.deps.adivirtus.putMemberSkills(accountId, skills.map((s) => ({ skill_name: s.skillName, competency: s.competency })));
+    const result = await this.deps.skills.putMemberSkills(accountId, skills.map((s) => ({ skill_name: s.skillName, competency: s.competency })));
     await this.log(ctx, 'team.skills_rated', `Updated ${result.updated} skill rating(s)`, { accountId });
     return result;
   }
 
   async taxonomy(ctx: Ctx) {
     await this.requireProject(ctx);
-    return this.deps.adivirtus.taxonomy();
+    return this.deps.skills.taxonomy();
   }
 
   async startAnalysis(ctx: Ctx, input: { incomingText: string; label?: string; snapshotId?: string; requestId: string }) {
@@ -375,7 +378,7 @@ export class Workflow {
           return true;
         }
         const project = await this.requireProject(ctx);
-        const res = await this.deps.adivirtus.createCapabilityJob(
+        const res = await this.deps.skills.createCapabilityJob(
           {
             project: { key: ctx.projectKey, name: project.name },
             requirements: changed.map((f) => ({
@@ -391,15 +394,15 @@ export class Workflow {
         return true;
       }
       if (s.status === 'running' && s.jobId) {
-        const job = await this.deps.adivirtus.getCapabilityJob(s.jobId);
+        const job = await this.deps.skills.getCapabilityJob(s.jobId);
         if (job.status === 'completed' && job.result) {
           await this.deps.store.set(keys.capability(ctx.projectKey, record.id), job.result);
           Object.assign(s, { status: 'completed', updatedAt: this.now() });
-          await this.log(ctx, 'analysis.capability_completed', `AdiVirtus assessed ${job.result.coverage.summary.required_skills} required skill(s)`, { analysisId: record.id });
+          await this.log(ctx, 'analysis.capability_completed', `ArchLens assessed ${job.result.coverage.summary.required_skills} required skill(s)`, { analysisId: record.id });
           return true;
         }
         if (job.status === 'failed') {
-          Object.assign(s, { status: 'failed', updatedAt: this.now(), error: { code: 'adivirtus_job_failed', message: job.error_message ?? 'Capability analysis failed.', retryable: true } });
+          Object.assign(s, { status: 'failed', updatedAt: this.now(), error: { code: 'skills_job_failed', message: job.error_message ?? 'Capability analysis failed.', retryable: true } });
           await this.log(ctx, 'analysis.capability_failed', 'Capability analysis failed; scope results are kept', { analysisId: record.id });
           return true;
         }
@@ -617,10 +620,40 @@ export class Workflow {
     return decision;
   }
 
-  async retryDecisionJira(ctx: Ctx, decisionId: string) {
+  private async requireDecision(ctx: Ctx, decisionId: string): Promise<DecisionRecord> {
     const decision = await this.deps.store.get<DecisionRecord>(keys.decision(ctx.projectKey, decisionId));
     if (!decision) throw new WorkflowError('decision_not_found', 'Decision not found.', 404);
-    return this.executeJira(ctx, decision);
+    return decision;
+  }
+
+  async retryDecisionJira(ctx: Ctx, decisionId: string) {
+    return this.executeJira(ctx, await this.requireDecision(ctx, decisionId));
+  }
+
+  async recordClientConfirmation(ctx: Ctx, input: { decisionId: string; agreedBy: string; agreedOn: string; words: string }) {
+    const decision = await this.requireDecision(ctx, input.decisionId);
+    if (decision.outcome !== 'approved') throw new WorkflowError('not_approved', 'Only an approved decision can be confirmed by the client.', 409);
+    // one day of slack: the person's local date can be ahead of the server's UTC date
+    if (Date.parse(input.agreedOn) > this.deps.clock.now().getTime() + 86_400_000) throw new WorkflowError('future_date', 'The agreement date cannot be in the future.');
+    const current = latestConfirmation(decision);
+    if (current && current.agreedBy === input.agreedBy && current.agreedOn === input.agreedOn && current.words === input.words) return decision;
+    decision.confirmations = [...(decision.confirmations ?? []), { agreedBy: input.agreedBy, agreedOn: input.agreedOn, words: input.words, recordedBy: ctx.accountId, recordedAt: this.now() }];
+    await this.deps.store.set(keys.decision(ctx.projectKey, decision.id), decision);
+    await this.log(ctx, current ? 'client.confirmation_corrected' : 'client.confirmed', `${current ? 'Corrected the client confirmation' : 'Client confirmation recorded'}: ${input.agreedBy} on ${input.agreedOn}`, { decisionId: decision.id });
+    return decision;
+  }
+
+  async scopeReceipt(ctx: Ctx, decisionId: string) {
+    const project = await this.requireProject(ctx);
+    const decision = await this.requireDecision(ctx, decisionId);
+    const [analysis, report, outputs] = await Promise.all([
+      this.getAnalysisRecord(ctx, decision.analysisId),
+      this.deps.store.get<ChangeReport>(keys.report(ctx.projectKey, decision.analysisId)),
+      this.deps.store.get<AnalysisOutputs>(keys.outputs(ctx.projectKey, decision.analysisId)),
+    ]);
+    const scenario = outputs?.scenarios.find((s) => s.id === decision.scenarioId) ?? null;
+    const document = receiptDocument({ project: { name: project.name, projectKey: project.projectKey }, generatedAt: this.now(), analysis, decision, report: report ?? null, scenario });
+    return { document, text: toPlainText(document) };
   }
 
   async decisions(ctx: Ctx) {
@@ -642,7 +675,9 @@ export class Workflow {
 
   async teamAnalytics(ctx: Ctx) {
     const project = await this.requireProject(ctx);
-    return this.deps.adivirtus.teamAnalytics(project.teamAccountIds);
+    const [analytics, members] = await Promise.all([this.deps.skills.teamAnalytics(project.teamAccountIds), this.deps.skills.listTeamMembers()]);
+    const team = members.filter((m) => project.teamAccountIds.includes(m.account_id));
+    return { ...analytics, stale_evidence: staleEvidence(team, this.deps.clock.now()) };
   }
 
   async requestAssessment(
@@ -650,7 +685,7 @@ export class Workflow {
     input: { accountId: string; skills: Array<{ skillName: string; category?: string; requiredLevel?: number }>; title?: string; context?: string; requestId: string },
   ) {
     await this.teamMemberGuard(ctx, input.accountId);
-    const result = await this.deps.adivirtus.createAssessment(
+    const result = await this.deps.skills.createAssessment(
       {
         account_id: input.accountId,
         title: input.title,
@@ -667,20 +702,20 @@ export class Workflow {
 
   async assessments(ctx: Ctx) {
     const project = await this.requireProject(ctx);
-    const all = await this.deps.adivirtus.listAssessments();
+    const all = await this.deps.skills.listAssessments();
     return { me: ctx.accountId, assessments: all.filter((a) => project.teamAccountIds.includes(a.account_id)) };
   }
 
   async getAssessment(ctx: Ctx, id: string) {
     const project = await this.requireProject(ctx);
-    const assessment = await this.deps.adivirtus.getAssessment(id);
+    const assessment = await this.deps.skills.getAssessment(id);
     if (!project.teamAccountIds.includes(assessment.account_id)) throw new WorkflowError('assessment_not_found', 'Assessment not found.', 404);
     return assessment;
   }
 
   async submitAssessment(ctx: Ctx, id: string, answers: Record<string, number>) {
     await this.getAssessment(ctx, id);
-    const result = await this.deps.adivirtus.submitAssessment(id, answers);
+    const result = await this.deps.skills.submitAssessment(id, answers);
     if (!result.replayed) await this.log(ctx, 'assessment.completed', `Completed an assessment on ${result.assessment.skills.map((s) => s.skill_name).join(', ')}`, { assessmentId: id });
     return result.assessment;
   }
@@ -690,7 +725,7 @@ export class Workflow {
     input: { accountId: string; skillName: string; category?: string; currentCompetency: number; targetCompetency: number; priority?: string; context?: string; rootProblem?: string; requestId: string },
   ) {
     await this.teamMemberGuard(ctx, input.accountId);
-    const result = await this.deps.adivirtus.createLearningPath(
+    const result = await this.deps.skills.createLearningPath(
       {
         account_id: input.accountId,
         skill_name: input.skillName,
@@ -709,20 +744,20 @@ export class Workflow {
 
   async learningPaths(ctx: Ctx) {
     const project = await this.requireProject(ctx);
-    const all = await this.deps.adivirtus.listLearningPaths();
+    const all = await this.deps.skills.listLearningPaths();
     return { me: ctx.accountId, paths: all.filter((p) => project.teamAccountIds.includes(p.account_id)) };
   }
 
   async getLearningPath(ctx: Ctx, id: string) {
     const project = await this.requireProject(ctx);
-    const path = await this.deps.adivirtus.getLearningPath(id);
+    const path = await this.deps.skills.getLearningPath(id);
     if (!project.teamAccountIds.includes(path.account_id)) throw new WorkflowError('path_not_found', 'Learning path not found.', 404);
     return path;
   }
 
   async setLearningProgress(ctx: Ctx, id: string, completedNodes: number[]) {
     await this.getLearningPath(ctx, id);
-    const path = await this.deps.adivirtus.setLearningProgress(id, completedNodes);
+    const path = await this.deps.skills.setLearningProgress(id, completedNodes);
     await this.log(ctx, 'learning.progress', `Updated learning progress for ${path.skill_name} (${path.progress_percent ?? 0}%)`, { pathId: id });
     return path;
   }
@@ -767,6 +802,12 @@ export class Workflow {
         : { available: false, error: issues.error },
       latestAnalysis: latest ? { record: latest, outputs: latestOutputs ?? null } : null,
       pendingDecisions: analyses.filter((a) => (a.status === 'ready' || a.status === 'partial') && !decided.has(a.id)).map((a) => ({ id: a.id, createdAt: a.createdAt, label: a.incomingLabel })),
+      awaitingClient: awaitingClient(decisions).map((d) => ({
+        decisionId: d.id,
+        analysisId: d.analysisId,
+        label: analyses.find((a) => a.id === d.analysisId)?.incomingLabel ?? null,
+        decidedAt: d.decidedAt,
+      })),
       runningAnalyses: analyses.filter((a) => a.status === 'running').length,
       activity,
     };
@@ -855,6 +896,12 @@ export class Workflow {
     };
   }
 
+  async transcribeFile(ctx: Ctx, input: { dataBase64: string; format: string }) {
+    await this.requireProject(ctx);
+    const { text } = await this.deps.archlens.transcribeFile(ctx.projectKey, { data_base64: input.dataBase64, format: input.format });
+    return { text };
+  }
+
   async draftClientReply(ctx: Ctx, input: { analysisId: string; language: 'english' | 'hinglish'; stance?: string }) {
     await this.requireProject(ctx);
     const record = await this.getAnalysisRecord(ctx, input.analysisId);
@@ -875,7 +922,7 @@ export class Workflow {
       skills = capability?.required.skills.map((s) => s.name) ?? [];
     }
     if (!skills.length) throw new WorkflowError('no_skills', 'Give the skills needed, or an analysis that already lists them.', 400);
-    const analytics = await this.deps.adivirtus.teamAnalytics(project.teamAccountIds);
+    const analytics = await this.deps.skills.teamAnalytics(project.teamAccountIds);
     return { requestedSkills: skills, ...suggestAssignees(analytics, skills.slice(0, 15)) };
   }
 

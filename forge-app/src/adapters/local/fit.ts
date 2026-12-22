@@ -50,13 +50,13 @@ type Identity = { installationId?: string; accountId?: string };
 
 export class LocalHttpTransport implements RemoteTransport {
   constructor(
-    private readonly baseUrls: { archlens: string; adivirtus: string },
+    private readonly baseUrls: { archlens: string; skills: string },
     private readonly privateKey: KeyObject,
     private readonly identity: Identity | (() => Identity) = {},
     private readonly timeoutMs = 25_000,
   ) {}
 
-  async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
+  async request(remote: 'archlens' | 'skills', req: RemoteRequest): Promise<RemoteResponse> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       Authorization: `Bearer ${mintFit(this.privateKey, typeof this.identity === 'function' ? this.identity() : this.identity)}`,

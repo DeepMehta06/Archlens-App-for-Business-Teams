@@ -2,6 +2,7 @@ modules:
   jira:projectPage:
     - key: archlens-project-page
       title: ArchLens
+      icon: resource:main;archlens-mark.svg
       resource: main
       resolver:
         function: resolver
@@ -9,6 +10,7 @@ modules:
   rovo:agent:
     - key: archlens-scope-analyst
       name: ArchLens Scope Analyst
+      icon: resource:main;archlens-mark.svg
       description: Checks client change requests against the approved scope with
         verbatim evidence, the team's skills and Jira work, and explains the
         delivery options.
@@ -225,11 +227,11 @@ modules:
       handler: index.onIssueCreated
 remotes:
   - key: archlens
-    baseUrl: https://environment-mrs-nsw-adrian.trycloudflare.com
+    baseUrl: https://effects-mom-eligibility-strengths.trycloudflare.com
     operations:
       - compute
-  - key: adivirtus
-    baseUrl: https://listen-mean-translate-managed.trycloudflare.com
+  - key: skills
+    baseUrl: https://literary-leisure-chest-enb.trycloudflare.com
     operations:
       - compute
 resources:

@@ -1,6 +1,6 @@
 /**
  * TEST DOUBLE for the two Python backends. Implements the same /forge/v1 contracts as
- * services/archlens/backend/app/forge/routes.py and services/adivirtus/backend/forge_adapter/views.py
+ * services/archlens/backend/app/forge/routes.py and services/skills/backend/forge_adapter/views.py
  * in memory, including idempotency replay and asynchronous jobs that finish on a later poll.
  */
 import type { RemoteRequest, RemoteResponse, RemoteTransport } from '../src/ports';
@@ -49,7 +49,7 @@ export class FakeRemotes implements RemoteTransport {
     return job;
   }
 
-  async request(remote: 'archlens' | 'adivirtus', req: RemoteRequest): Promise<RemoteResponse> {
+  async request(remote: 'archlens' | 'skills', req: RemoteRequest): Promise<RemoteResponse> {
     this.calls.push({ remote, method: req.method, path: req.path, idempotencyKey: req.idempotencyKey, body: req.body });
     const body = (req.body ?? {}) as any;
     if (remote === 'archlens') {
@@ -105,7 +105,7 @@ export class FakeRemotes implements RemoteTransport {
       if (req.method === 'POST' && /^\/change-reports\/[^/]+\/client-reply$/.test(rest)) return this.ok({ draft: `Hi, thanks for the update (${body.language}).`, language: body.language, model: 'fake', note: 'AI draft.' });
       if (req.method === 'GET' && rest.startsWith('/change-reports/')) return this.ok(structuredClone(report));
     }
-    if (remote === 'adivirtus') {
+    if (remote === 'skills') {
       if (req.method === 'POST' && req.path === '/forge/v1/capability-jobs') {
         const prior = this.replay(req, 'cap');
         if (prior) return this.ok({ job: this.capView(this.capJobs.get(prior)!), replayed: true }, 202);
@@ -166,7 +166,7 @@ export class FakeRemotes implements RemoteTransport {
       const member = req.path.match(/^\/forge\/v1\/team-members\/([^/]+)(\/skills)?$/);
       if (req.method === 'PUT' && member && !member[2]) {
         const id = decodeURIComponent(member[1]);
-        if (!this.members.some((x) => x.account_id === id)) this.members.push({ account_id: id, display_name: body.display_name, adivirtus_user_id: null, skills: [] });
+        if (!this.members.some((x) => x.account_id === id)) this.members.push({ account_id: id, display_name: body.display_name, skills_user_id: null, skills: [] });
         return this.ok({ account_id: id, display_name: body.display_name, created: true });
       }
       if (req.method === 'PUT' && member?.[2]) return this.ok({ account_id: decodeURIComponent(member[1]), updated: body.skills.length });

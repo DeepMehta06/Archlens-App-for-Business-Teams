@@ -59,6 +59,14 @@ export interface JiraSnapshot {
 
 export type DecisionOutcome = 'approved' | 'rejected' | 'needs_changes';
 
+export interface ClientConfirmation {
+  agreedBy: string;
+  agreedOn: string;
+  words: string;
+  recordedBy: string;
+  recordedAt: string;
+}
+
 export interface DecisionRecord {
   id: string;
   projectKey: string;
@@ -81,6 +89,8 @@ export interface DecisionRecord {
     linked: string[];
     error: string | null;
   };
+  /** Append-only: the last entry is current, earlier ones are kept as corrections. */
+  confirmations?: ClientConfirmation[];
 }
 
 export interface ActivityRecord {

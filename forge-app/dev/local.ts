@@ -14,7 +14,7 @@ export const LOCAL_DIR = resolve(process.env.FORGE_LOCAL_DIR ?? join(__dirname, 
 export const PROJECT_KEY = process.env.LOCAL_PROJECT_KEY ?? 'PAY';
 export const URLS = {
   archlens: process.env.ARCHLENS_URL ?? 'http://127.0.0.1:8001',
-  adivirtus: process.env.ADIVIRTUS_URL ?? 'http://127.0.0.1:8002',
+  skills: process.env.SKILLS_URL ?? 'http://127.0.0.1:8002',
 };
 
 /** The signed-in simulated user. In Forge the invocation token carries this as its principal. */

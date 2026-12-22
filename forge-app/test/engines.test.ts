@@ -50,7 +50,7 @@ describe('impact engine', () => {
     expect(impact.changes[0].requiredSkills).toEqual(['Payment Systems', 'API Development', 'Financial Regulations']);
   });
 
-  it('keeps capability unknown when AdiVirtus is unavailable', () => {
+  it('keeps capability unknown when ArchLens is unavailable', () => {
     const impact = base({}, null);
     expect(impact.skills.coverageRatio.kind).toBe('unknown');
     expect(impact.skills.items).toEqual([]);

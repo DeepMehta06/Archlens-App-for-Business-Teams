@@ -50,7 +50,7 @@ describe('RelinkingTransport', () => {
     const res = await t.request('archlens', { method: 'GET', path: '/forge/v1/projects/CLSD/ledger' });
     expect(res.status).toBe(404);
     expect(calls).toHaveLength(2);
-    const other = await t.request('adivirtus', { method: 'GET', path: '/forge/v1/projects/CLSD/x' });
+    const other = await t.request('skills', { method: 'GET', path: '/forge/v1/projects/CLSD/x' });
     expect(other.status).toBe(404);
     expect(calls).toHaveLength(3);
   });
