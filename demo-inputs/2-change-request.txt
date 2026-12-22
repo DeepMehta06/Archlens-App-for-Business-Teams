@@ -1,0 +1,7 @@
+Hi Priya, a few updates after our board meeting.
+Customers must be able to pay outstanding invoices online by card and bank transfer.
+Please send delay alerts by SMS as well as email.
+New customer accounts should be activated automatically, without approval from our operations team.
+Customers should still be able to download proof of delivery as a PDF.
+The dashboard also needs to be much faster.
+We now need everything live in 8 weeks.

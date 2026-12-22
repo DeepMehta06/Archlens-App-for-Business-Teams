@@ -11,8 +11,8 @@ local `.env` (git-ignored) or in Fly secrets.
 |---|---|---|
 | Forge app "Codegeist" (Custom UI, resolver, Rovo agent + 6 actions) | `forge-app/` | Deployed to **development**, installed on the demo site |
 | ArchLens backend (FastAPI) | `services/archlens/backend` | Runs locally in Docker. **Not hosted yet** |
-| AdiVirtus backend (Django) | `services/adivirtus/backend` | Runs locally in Docker. **Not hosted yet** |
-| Supabase project (AdiVirtus DB) | supabase.com | Schema created, 48 skills + embeddings seeded |
+| Skills service backend (Django) | `services/skills/backend` | Runs locally in Docker. **Not hosted yet** |
+| Supabase project (Skills service DB) | supabase.com | Schema created, 48 skills + embeddings seeded |
 | LLM | Google Gemini free tier (`gemini-3.5-flash-lite`, `gemini-embedding-001`) | Tested live from both backends |
 
 Fixed identifiers:
@@ -21,7 +21,7 @@ Fixed identifiers:
 - Demo Jira site: `https://one-atlas-w1u8l.atlassian.net` (ArchLens shows in a project's left sidebar with a DEV tag)
 - Repo: https://github.com/DeepMehta06/Atlassian-Hack
 
-Hosted backends: https://archlens-api.fly.dev and https://adivirtus-api.fly.dev (Fly.io, region sin, one machine + 1 GB volume each; both in `forge-app/manifest.yml`).
+Hosted backends: https://archlens-api.fly.dev and https://skills-api.fly.dev (Fly.io, region sin, one machine + 1 GB volume each; both in `forge-app/manifest.yml`).
 
 ## 2. One-time setup on your machine
 
@@ -71,13 +71,13 @@ cd forge-app && npm run typecheck && npx vitest run && npm run e2e
 ```
 The e2e needs the backends running (`docker compose up -d --build --wait` from the repo root).
 
-## 4. Supabase (AdiVirtus database)
+## 4. Supabase (Skills service database)
 
 Already done for the team project. For a **new, blank** Supabase project:
-1. Supabase dashboard -> SQL Editor -> paste `services/adivirtus/backend/supabase_schema.sql` -> Run (safe to re-run).
+1. Supabase dashboard -> SQL Editor -> paste `services/skills/backend/supabase_schema.sql` -> Run (safe to re-run).
 2. Seed the skill taxonomy and embeddings (needs `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `GEMINI_API_KEY`, `GEMINI_EMBED_MODEL` in the environment):
    ```bash
-   cd services/adivirtus/backend
+   cd services/skills/backend
    pip install -r requirements-forge.txt
    python seed_supabase.py
    ```
@@ -85,7 +85,7 @@ Already done for the team project. For a **new, blank** Supabase project:
 3. Keys: `SUPABASE_URL` and the **secret** key (`sb_secret_...`, goes into `SUPABASE_SERVICE_KEY`) are in Project Settings -> API Keys. Needs `supabase>=2.2x`
    (pinned in `requirements.txt`); the old 2.15.2 rejects `sb_secret_` keys. Ignore the publishable key and JWKS URL.
 
-## 5. Host both backends on Fly.io (DONE: archlens-api and adivirtus-api, region sin)
+## 5. Host both backends on Fly.io (DONE: archlens-api and skills-api, region sin)
 
 Why Fly: both backends keep SQLite data on disk and run jobs in-process, so each needs one always-on machine with a volume.
 1. Install flyctl (https://fly.io/docs/flyctl/install/), sign up (https://fly.io/app/sign-up, card required), then `fly auth login`.
@@ -96,16 +96,16 @@ Why Fly: both backends keep SQLite data on disk and run jobs in-process, so each
    bash ../../../scripts/fly-secrets.sh archlens archlens-api   # reads .env, prints only variable names
    fly deploy --app archlens-api
    ```
-3. **AdiVirtus** (from `services/adivirtus/backend`):
+3. **Skills service** (from `services/skills/backend`):
    ```bash
-   fly launch --copy-config --no-deploy        # name: adivirtus-api; answer N when asked to overwrite .dockerignore
-   fly volumes create adivirtus_data --size 1
+   fly launch --copy-config --no-deploy        # name: skills-api; answer N when asked to overwrite .dockerignore
+   fly volumes create skills_data --size 1
    fly secrets set GEMINI_API_KEY="..." FORGE_APP_ID="ari:cloud:ecosystem::app/98939c5f-6891-47fa-8d78-dd3f42906714" \
        SUPABASE_URL="..." SUPABASE_SERVICE_KEY="..." DJANGO_SECRET_KEY="<long random string>" \
-       ADIVIRTUS_FORGE_SERVICE_USER_ID="00000000-0000-0000-0000-000000000000"
+       SKILLS_FORGE_SERVICE_USER_ID="00000000-0000-0000-0000-000000000000"
    fly deploy
    ```
-   If the Fly app name differs from `adivirtus-api`, set `DJANGO_ALLOWED_HOSTS` in `services/adivirtus/backend/fly.toml` to its hostname.
+   If the Fly app name differs from `skills-api`, set `DJANGO_ALLOWED_HOSTS` in `services/skills/backend/fly.toml` to its hostname.
 4. Check: `fly status`, `fly logs`, and open `https://<archlens-app>.fly.dev/` in a browser. The services refuse to start with unsafe
    production settings, so a crash loop in `fly logs` usually names the missing variable.
 5. Put the two real URLs into `forge-app/manifest.yml` (`remotes[].baseUrl`, replacing `*.invalid`), then redeploy (section 6).
@@ -121,7 +121,7 @@ Cloudflare quick tunnels. It only works while your laptop, Docker and the tunnel
    "/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --no-autoupdate --url http://127.0.0.1:8002
    ```
    A new tunnel needs a minute or two before its DNS name resolves. (`localhost.run` was tried and is not usable: the URL rotates and requests are throttled.)
-3. Put the two URLs in `forge-app/manifest.yml` (`remotes[].baseUrl`: 8001 is archlens, 8002 is adivirtus), then
+3. Put the two URLs in `forge-app/manifest.yml` (`remotes[].baseUrl`: 8001 is archlens, 8002 is skills), then
    `forge deploy -e development --approve MAJOR_VERSION_RULE` and `forge install --upgrade -e development --site <site> --product jira --confirm-scopes`.
 4. **Do not restart the tunnels while recording**: the URL changes and you must redeploy.
 5. If a new backend database is empty, the Forge app re-links the Jira project by itself; upload the scope document again to re-seed.
@@ -180,4 +180,4 @@ Then in Jira: open any project -> left sidebar -> **ArchLens**. Rovo -> agent "A
 3. Not yet exercised against the real services: production-size prompts, the complete ArchLens analysis with Gemini.
 4. Demo video, Devpost submission (deadline 23 Dec 2026, 01:30 IST), add teammates on Devpost.
 5. Gemini free tier: rate limits apply and prompts may be used by Google; do not send confidential client documents.
-6. Keep `services/adivirtus/backend/data/**/temp/` (resume PDFs) out of any public repo.
+6. Keep `services/skills/backend/data/**/temp/` (resume PDFs) out of any public repo.

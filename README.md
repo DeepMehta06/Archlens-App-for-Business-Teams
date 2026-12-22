@@ -13,7 +13,7 @@
 ![Gemini](https://img.shields.io/badge/Google-Gemini%20free%20tier-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-forge%20app-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-ArchLens-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![Django](https://img.shields.io/badge/Django-AdiVirtus-092E20?style=for-the-badge&logo=django&logoColor=white)
+![Django](https://img.shields.io/badge/Django-Skills service-092E20?style=for-the-badge&logo=django&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-125%20%2B%2022%20%2B%2041%20passing-0FCB8C?style=for-the-badge)
 
 <sub>Built for **Atlassian Codegeist 2026** · Category: _Apps for Business Teams_ · Bonus: _Best Agents (Rovo)_</sub>
@@ -149,7 +149,7 @@ Enter effort per change and team capacity. ArchLens evaluates **A** (accept and 
 
 <img src="docs/screenshots/06-team.jpg" alt="Skill gap dashboard with radar chart, per-skill bars and team picker" width="100%"/>
 
-The skills a change needs (derived with the AdiVirtus skill engine) are compared with what the team has evidence for. A radar chart shows **required vs best on team**, each skill shows who is proficient, and anything nobody has been assessed on says **Unknown**, not zero. From a gap you can **assess the skill** or **close the gap** in one click.
+The skills a change needs (derived with the Skills service skill engine) are compared with what the team has evidence for. A radar chart shows **required vs best on team**, each skill shows who is proficient, and anything nobody has been assessed on says **Unknown**, not zero. From a gap you can **assess the skill** or **close the gap** in one click.
 
 ### Team analytics: where the team is thin
 
@@ -167,7 +167,7 @@ A manager requests an assessment for a person and a skill (up to five). Question
 
 <img src="docs/screenshots/09-learning.jpg" alt="A learning path built with the ADDIE method, steps and a projected competency" width="100%"/>
 
-Pick a person and a skill, set where they are and where they must be, and ArchLens builds a structured path with AdiVirtus’ **ADDIE** method (analyse, design, develop, implement, evaluate): objectives, success criteria and ordered steps. Ticking steps raises the **projected** level, clearly labelled _Calculated_. Only a new assessment measures real progress.
+Pick a person and a skill, set where they are and where they must be, and ArchLens builds a structured path with Skills service’ **ADDIE** method (analyse, design, develop, implement, evaluate): objectives, success criteria and ordered steps. Ticking steps raises the **projected** level, clearly labelled _Calculated_. Only a new assessment measures real progress.
 
 ### Jira work items, activity and settings
 
@@ -215,7 +215,7 @@ This is the heart of the product. Four rules, enforced in code rather than promi
 
 | Label | Meaning | Example |
 |---|---|---|
-| 🟢 **Measured** | Read directly from Jira, ArchLens or AdiVirtus. | Open issues: 7 of 8. |
+| 🟢 **Measured** | Read directly from Jira, ArchLens or Skills service. | Open issues: 7 of 8. |
 | 🔵 **Calculated** | Derived by a documented rule from measured values. | New requirements: 3. |
 | 🟡 **Assumption** | Typed by a person. ArchLens never estimates effort, cost or capacity. | Extra effort: 18 days. |
 | ⚪ **Unknown** | Not enough data. Shown as unknown, never as zero. | Coverage ratio. |
@@ -270,7 +270,7 @@ flowchart LR
 
     subgraph BACK["Forge Remote backends"]
         AL["ArchLens<br/>FastAPI · async SQLAlchemy<br/>ledger, verification, change detection"]
-        AD["AdiVirtus<br/>Django REST<br/>skills, assessments, ADDIE paths"]
+        AD["Skills service<br/>Django REST<br/>skills, assessments, ADDIE paths"]
     end
     RES -->|"signed Forge Invocation Token"| AL
     RES -->|"signed Forge Invocation Token"| AD
@@ -290,7 +290,7 @@ sequenceDiagram
     participant UI as Custom UI
     participant F as Forge workflow
     participant A as ArchLens
-    participant D as AdiVirtus
+    participant D as Skills service
     participant J as Jira
     M->>UI: paste the client's message
     UI->>F: startAnalysis (request id)
@@ -365,7 +365,7 @@ The suggestion ranks plans by _fewest uncovered skills, then lowest risk score, 
 
 ```mermaid
 flowchart TB
-    CH["Changed findings"] --> SK["AdiVirtus: required skills + levels<br/>(ideal skill matrix)"]
+    CH["Changed findings"] --> SK["Skills service: required skills + levels<br/>(ideal skill matrix)"]
     SK --> TX[("Skill taxonomy<br/>+ vector search")]
     TX -. new skills are learned<br/>and embedded .-> SK
     EV1["Manager ratings"] --> COV
@@ -386,7 +386,7 @@ flowchart TB
 | **Forge app** | TypeScript, zod-validated payloads, ports-and-adapters (Jira, storage, remote transport are swappable), vitest |
 | **UI** | React 19, Vite, Tailwind v4, Radix/shadcn components, Recharts, lucide icons, a hand-built SVG/CSS animation layer that honours `prefers-reduced-motion` |
 | **ArchLens service** | FastAPI, async SQLAlchemy + SQLite, hybrid retrieval, Pydantic-validated model output with a corrective retry |
-| **AdiVirtus service** | Django REST, Supabase (Postgres + pgvector), ADDIE learning-path prompts |
+| **Skills service service** | Django REST, Supabase (Postgres + pgvector), ADDIE learning-path prompts |
 | **AI** | Google **Gemini** (free tier) through its OpenAI-compatible endpoint, JSON mode, retries with backoff for the free tier’s frequent 503s |
 | **Quality** | pytest, Django test runner, vitest, a 20-step scripted end-to-end run, `forge lint` |
 
@@ -419,7 +419,7 @@ flowchart TB
 │  └─ test/                        # vitest suites + in-memory backend fakes
 ├─ services/
 │  ├─ archlens/backend/            # FastAPI: ledger, evidence verification, change detection, client replies
-│  └─ adivirtus/backend/           # Django: skills, assessments, learning paths (forge_adapter/)
+│  └─ skills/backend/           # Django: skills, assessments, learning paths (forge_adapter/)
 ├─ docs/                           # README assets (banner, flow, screenshots)
 ├─ scripts/                        # dev.ps1, demo.sh, forge.sh, fly-secrets.sh
 ├─ docker-compose.yml              # local stack with fixture AI (no keys)
@@ -441,7 +441,7 @@ powershell -File scripts/dev.ps1 -Down  # stop
 
 ### B. Locally with real AI
 
-Put a free key from [Google AI Studio](https://aistudio.google.com/apikey) in `.env` (see `.env.example`), set `LLM_PROVIDER=gemini`, and for AdiVirtus the Supabase URL and key. Run `services/adivirtus/backend/supabase_schema.sql` once in a new Supabase project, then `python seed_supabase.py`.
+Put a free key from [Google AI Studio](https://aistudio.google.com/apikey) in `.env` (see `.env.example`), set `LLM_PROVIDER=gemini`, and for Skills service the Supabase URL and key. Run `services/skills/backend/supabase_schema.sql` once in a new Supabase project, then `python seed_supabase.py`.
 
 ### C. In Jira (Forge)
 
@@ -461,7 +461,7 @@ Backends must be reachable over HTTPS from Atlassian; put their URLs in `manifes
 | Suite | What it covers | Result |
 |---|---|---|
 | ArchLens (pytest) | ingestion, quote verification, snapshots, change detection, tenant isolation, idempotency, provider retries | **125 passing** |
-| AdiVirtus adapter (Django) | token auth, capability jobs, assessments, scoring, learning paths, provider behaviour | **22 passing** |
+| Skills service adapter (Django) | token auth, capability jobs, assessments, scoring, learning paths, provider behaviour | **22 passing** |
 | Forge app (vitest) | workflow, impact rules, plans, assignee ranking, issue scope checks, drift rules, relinking | **41 passing** |
 | End to end | a scripted 20-step run across both backends | **20 / 20** |
 | Forge lint | manifest and module rules | **No issues found** |
@@ -490,7 +490,7 @@ We also ran the whole product **live inside Jira** against real Gemini and Supab
 ## 16. Credits
 
 - **Atlassian Forge and Rovo** for the platform.
-- **AdiVirtus**, the skills engine reused here (skill taxonomy, ideal skill matrix, gap analysis, assessments and ADDIE learning paths), called rather than copied.
+- **Skills service**, the skills engine reused here (skill taxonomy, ideal skill matrix, gap analysis, assessments and ADDIE learning paths), called rather than copied.
 - **Google Gemini** for the language model.
 - The detailed design records live in [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PLAN.md`](PLAN.md), [`REUSE_MAP.md`](REUSE_MAP.md) and [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
 

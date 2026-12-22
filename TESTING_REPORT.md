@@ -3,7 +3,7 @@
 | Suite | Command | Result |
 |---|---|---|
 | ArchLens backend | `docker run ... pytest` (PLAN.md section 8) | 122 passed (117 + 5 for the Gemini provider) |
-| AdiVirtus adapter | `docker run ... manage.py test forge_adapter` | 22 passed (10 capability/auth, 8 assessments, learning paths, analytics, 4 production generation path with stubbed Gemini-style client) |
+| Skills service adapter | `docker run ... manage.py test forge_adapter` | 22 passed (10 capability/auth, 8 assessments, learning paths, analytics, 4 production generation path with stubbed Gemini-style client) |
 | Forge app typecheck | `npx tsc --noEmit -p tsconfig.json` | clean |
 | Forge app unit/integration | `npx vitest run` | 29 passed |
 | UI typecheck and build | `npm --prefix forge-app/static/ui run build` | clean |
@@ -17,7 +17,7 @@ E2E highlights (steps 1-15): all extracted evidence verified; change report with
 Bugs found and fixed while testing: the UI crashed on load outside Jira because `@forge/bridge` threw on import (now loaded lazily); the analyses list showed a stale "running" status.
 
 ## Not tested
-- The real Gemini API (no key yet), Supabase, or the original AdiVirtus `backend/tests/*` scripts. In particular the production question prompt and `ADDIEAgent` (CrewAI) have never run; only fixtures have.
+- The real Gemini API (no key yet), Supabase, or the original Skills service `backend/tests/*` scripts. In particular the production question prompt and `ADDIEAgent` (CrewAI) have never run; only fixtures have.
 - Anything inside Jira or Forge: `forge lint`, deploy, the Custom UI CSP, the bridge invoke path, the Rovo agent calling actions.
 - Tab-by-tab UI coverage of Team, Delivery Impact, Jira Work Items, Activity, Settings and the decision confirmation flow (typechecked and built, exercised only through the E2E resolvers).
 - Security tests beyond the token and tenant cases in the backend suites.

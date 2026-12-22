@@ -18,11 +18,11 @@ ArchLens for Jira keeps an evidence-backed record of what the client approved, c
 Every claim carries a verified verbatim quote from the source, and every number says where it came from (Measured, Calculated, Assumption, Unknown). A neighbouring AI-for-Jira tool that summarises or estimates could not truthfully claim either: ArchLens rebuilds quotes from the source text in code, validates cited requirement ids, and never estimates effort, cost or capacity itself.
 
 ## Operating Context
-Runs as a Forge app inside Jira: a project page (Custom UI, 12 tabs from Overview to Settings) plus a Rovo agent, "ArchLens Scope Analyst", with ten actions. The Custom UI is shown inside a Jira iframe at project-page width, next to Jira's own navigation. Two Python backends do the AI work: ArchLens (FastAPI: scope ledger, change detection) and AdiVirtus (Django: skill matrix, assessments, learning paths, Supabase). Language model: Google Gemini free tier. Source material is pasted scope documents and client messages, English or Hinglish. Typical flow: paste SOW, approve requirements, freeze a baseline, paste a client request, read findings with quotes, compare plans A to D, record a decision, review the Jira change request.
+Runs as a Forge app inside Jira: a project page (Custom UI, 12 tabs from Overview to Settings) plus a Rovo agent, "ArchLens Scope Analyst", with ten actions. The Custom UI is shown inside a Jira iframe at project-page width, next to Jira's own navigation. Two Python backends do the AI work: ArchLens (FastAPI: scope ledger, change detection) and Skills service (Django: skill matrix, assessments, learning paths, Supabase). Language model: Google Gemini free tier. Source material is pasted scope documents and client messages, English or Hinglish. Typical flow: paste SOW, approve requirements, freeze a baseline, paste a client request, read findings with quotes, compare plans A to D, record a decision, review the Jira change request.
 
 ## Capabilities and Constraints
 - Scope baseline with approval per requirement; findings classified as addition, modification, ambiguous or unchanged.
-- Skill-gap dashboard, team analytics, quiz assessments (answer key stays on the server), learning paths from AdiVirtus' ADDIE method.
+- Skill-gap dashboard, team analytics, quiz assessments (answer key stays on the server), learning paths from Skills service' ADDIE method.
 - What-if simulator: all effort and capacity figures are entered by a person and labelled Assumption.
 - Rovo actions: baseline, analyze change, change analysis, team capability, team analytics, learning plans, check issue scope, draft client reply, suggest assignee, scope alerts. Rovo and the AI never approve scope, record decisions or write to Jira.
 - A Jira "issue created" trigger flags possible scope drift inside ArchLens only.
@@ -31,7 +31,7 @@ Runs as a Forge app inside Jira: a project page (Custom UI, 12 tabs from Overvie
 - Undecided: always-on hosting; Marketplace listing; whether the UI redesign now in the working tree (a "Decisions in focus. Delivery in motion." hero on Overview) is the confirmed direction.
 
 ## Brand Commitments
-Product name: ArchLens. Skills features carry the AdiVirtus name and method (ADDIE) as a credited engine. The four provenance labels and their meanings are product vocabulary and must stay consistent everywhere. No logo or brand guide exists in the repo.
+Product name: ArchLens. Skills features carry the Skills service name and method (ADDIE) as a credited engine. The four provenance labels and their meanings are product vocabulary and must stay consistent everywhere. No logo or brand guide exists in the repo.
 
 ## Evidence on Hand
 A working demo project on a real Jira site with a frozen baseline, analyses, a recorded decision and a created Jira Task; test results documented in `TESTING_REPORT.md`; architecture and runbooks in `ARCHITECTURE.md`, `DEPLOYMENT_RUNBOOK.md`, `UI_CHANGE_GUIDE.md`. No customer testimonials, usage numbers, benchmarks or pricing exist; none may be invented.

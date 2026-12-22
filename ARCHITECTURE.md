@@ -2,7 +2,7 @@
 
 ```
 Jira project page (Custom UI, React)  --invoke-->  Forge resolver (Node)  --Forge Remote + FIT-->  ArchLens (FastAPI)
-Rovo agent --actions (read/analyse only)-->  same workflow service         --Forge Remote + FIT-->  AdiVirtus (Django)
+Rovo agent --actions (read/analyse only)-->  same workflow service         --Forge Remote + FIT-->  Skills service (Django)
                                               |-- Jira REST (asUser)
                                               |-- Forge KVS (records, analyses, decisions, activity)
 ```
@@ -17,9 +17,9 @@ Rovo agent --actions (read/analyse only)-->  same workflow service         --For
 
 API contracts: PLAN.md section 5.5.
 
-## Assessments, learning paths and analytics (AdiVirtus features)
-- **Who can do what** is decided from the verified token principal in the AdiVirtus adapter, never from the request body: anyone on the installation can request an assessment or path for a team member and read results; only the person it belongs to can see the questions, submit answers or tick steps.
-- **Assessments:** questions are generated asynchronously (`generating` to `ready`), the answer key and explanations stay on the server until submission, answers are validated (all questions, option 0-3), scoring is difficulty-weighted, and the result is stored as `MemberSkillAssessment`. `member_evidence` combines it with manager ratings through AdiVirtus' `calculate_updated_score`.
+## Assessments, learning paths and analytics (Skills service features)
+- **Who can do what** is decided from the verified token principal in the Skills service adapter, never from the request body: anyone on the installation can request an assessment or path for a team member and read results; only the person it belongs to can see the questions, submit answers or tick steps.
+- **Assessments:** questions are generated asynchronously (`generating` to `ready`), the answer key and explanations stay on the server until submission, answers are validated (all questions, option 0-3), scoring is difficulty-weighted, and the result is stored as `MemberSkillAssessment`. `member_evidence` combines it with manager ratings through Skills service' `calculate_updated_score`.
 - **Learning paths:** a job per request (idempotent), designed by `ADDIEAgent` in production. Progress is stored per step; the projected level is derived, labelled calculated, and can be applied to the What-If simulator as an explicit assumption.
-- **Analytics:** computed per request from recorded evidence, using AdiVirtus' level bands and 70-point threshold. "Single point of failure" (exactly one proficient person) and "team gap" (nobody proficient) are new rules.
+- **Analytics:** computed per request from recorded evidence, using Skills service' level bands and 70-point threshold. "Single point of failure" (exactly one proficient person) and "team gap" (nobody proficient) are new rules.
 - **Skill priority** is a fixed, documented rule (`services.priority_for`), shown with its definition in the UI.

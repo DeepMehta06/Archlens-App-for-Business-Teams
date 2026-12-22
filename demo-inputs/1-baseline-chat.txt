@@ -1,0 +1,11 @@
+03/11/2026, 09:30 - Daniel Brooks: Thanks for joining. We need a shipment tracking portal for Meridian Freight's business customers.
+03/11/2026, 09:32 - Priya Nair: Understood. What should a customer be able to do on day one?
+03/11/2026, 09:34 - Daniel Brooks: Customers must log in and see the live status of every shipment on a dashboard.
+03/11/2026, 09:36 - Daniel Brooks: Our operations team must approve each new customer account before it can log in.
+03/11/2026, 09:38 - Priya Nair: How should customers hear about delays?
+03/11/2026, 09:39 - Daniel Brooks: Send an email notification whenever a shipment is delayed or delivered.
+03/11/2026, 09:41 - Daniel Brooks: Customers should be able to download proof of delivery as a PDF.
+03/11/2026, 09:43 - Priya Nair: Do you need invoicing or online payments?
+03/11/2026, 09:44 - Daniel Brooks: No payments in this phase. Finance will keep invoicing from our existing system.
+03/11/2026, 09:46 - Daniel Brooks: We might want a mobile app later, but that is not decided.
+03/11/2026, 09:48 - Daniel Brooks: The portal has to go live in 10 weeks and the budget is USD 40,000.

@@ -1,0 +1,9 @@
+Summary,Issue Type,Description
+Customer login and account access,Task,Business customers log in to the shipment tracking portal
+Operations approval for new customer accounts,Task,Operations team approves each account before login
+Live shipment status dashboard,Task,Dashboard shows live status of every shipment
+Email notification for delayed or delivered shipments,Task,Send email when a shipment is delayed or delivered
+Proof of delivery PDF download,Task,Customers download proof of delivery as PDF
+Carrier tracking API integration,Task,Fetch shipment status from carrier APIs
+Performance testing of dashboard,Task,Measure dashboard load time with many shipments
+Release plan for 10 week launch,Task,Milestones for go-live
