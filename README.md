@@ -423,3 +423,7 @@ Changing the UI: [`UI_CHANGE_GUIDE.md`](UI_CHANGE_GUIDE.md). Design system: [`DE
 ## 16. Team
 
 Built by **Aayush Kolte** and **Deep Mehta** for Atlassian Codegeist 2026. Contact details are on the [privacy and support page](https://archlens-dm2026.indiasouthcentral.cloudapp.azure.com/privacy#contact).
+
+## License
+
+Copyright © 2026 Deep Mehta and Aayush Kolte. All rights reserved. See [LICENSE](LICENSE).

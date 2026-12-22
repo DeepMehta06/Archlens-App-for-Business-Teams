@@ -327,4 +327,4 @@ Model inference runs entirely locally through Ollama — no cloud AI provider is
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright © 2026 Deep Mehta and Aayush Kolte. All rights reserved. See [LICENSE](LICENSE).
