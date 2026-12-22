@@ -34,7 +34,7 @@ Runs as a Forge app inside Jira: a project page (Custom UI, 12 tabs from Overvie
 Product name: ArchLens. Skills features carry the Skills service name and method (ADDIE) as a credited engine. The four provenance labels and their meanings are product vocabulary and must stay consistent everywhere. No logo or brand guide exists in the repo.
 
 ## Evidence on Hand
-A working demo project on a real Jira site with a frozen baseline, analyses, a recorded decision and a created Jira Task; test results documented in `TESTING_REPORT.md`; architecture and runbooks in `ARCHITECTURE.md`, `DEPLOYMENT_RUNBOOK.md`, `UI_CHANGE_GUIDE.md`. No customer testimonials, usage numbers, benchmarks or pricing exist; none may be invented.
+A working demo project on a real Jira site with a frozen baseline, analyses, a recorded decision and a created Jira Task; test results and architecture in `README.md`; runbooks in `DEPLOYMENT_RUNBOOK.md` and `UI_CHANGE_GUIDE.md`. No customer testimonials, usage numbers, benchmarks or pricing exist; none may be invented.
 
 ## Product Principles
 1. Evidence first: no finding without a verified quote; an unverified quote is shown as unverified.

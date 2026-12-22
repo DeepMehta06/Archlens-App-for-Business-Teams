@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="What ArchLens for Jira stores, where it goes, who makes it and how to reach us.">
+<title>ArchLens privacy policy and support</title>
+<link rel="icon" href="privacy-assets/mark.svg">
+<style>
+  @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(privacy-assets/inter-400.ttf); }
+  @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(privacy-assets/inter-600.ttf); }
+  @font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url(privacy-assets/inter-700.ttf); }
+
+  :root {
+    --bg: #F5F6F4; --surface: #FFFFFF; --subtle: #F0F2EF; --ink: #252C29; --muted: #5C665F;
+    --border: #DFE3DF; --green: #47796B; --teal: #286B68; --night: #1C2724; --mist: #A9BDB6;
+    --copper: #C17A54; --copper-soft: #FBF3EE;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 400 16px/1.65 Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--teal); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--copper); outline-offset: 3px; border-radius: 4px; }
+  .wrap { width: min(1080px, 100% - 40px); margin-inline: auto; }
+
+  header { background: var(--surface); border-bottom: 1px solid var(--border); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; }
+  header img { display: block; width: 148px; height: auto; }
+  .button { display: inline-block; padding: 9px 16px; border: 0; border-radius: 8px; background: var(--green); color: #fff; font: 600 14px/1.3 Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  .button:hover { background: var(--teal); }
+
+  .hero { background: var(--night); color: #fff; padding: 72px 0 80px; position: relative; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(#ffffff17 1px, transparent 1.5px); background-size: 26px 26px; }
+  .hero .wrap { position: relative; }
+  h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.1; letter-spacing: -0.025em; max-width: 18ch; }
+  .lede { color: var(--mist); max-width: 56ch; margin-top: 18px; font-size: 1.05rem; }
+  .updated { color: var(--mist); font-size: 13px; margin-top: 10px; }
+
+  .flow { margin-top: 52px; display: grid; grid-template-columns: 1fr 72px 1fr 72px 1fr; align-items: center; list-style: none; }
+  .node { border: 1px solid #ffffff2e; background: #24332F; border-radius: 10px; padding: 20px; align-self: stretch; }
+  .node strong { display: block; font-size: 15px; }
+  .node span { display: block; color: var(--mist); font-size: 13px; line-height: 1.55; margin-top: 6px; }
+  .node.ours { border-color: var(--copper); }
+  .link { height: 2px; background: repeating-linear-gradient(90deg, var(--mist) 0 6px, transparent 6px 12px); transform-origin: left; }
+
+  main { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 56px; padding: 64px 0 80px; align-items: start; }
+  nav { position: sticky; top: 24px; display: grid; gap: 2px; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 8px 12px; border-radius: 6px; }
+  nav a:hover { background: var(--subtle); color: var(--ink); }
+  section { scroll-margin-top: 24px; margin-bottom: 48px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin-bottom: 14px; }
+  section p { max-width: 68ch; }
+  section p + p { margin-top: 12px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  dl > div { display: grid; grid-template-columns: 180px 1fr; gap: 20px; padding: 18px 22px; }
+  dl > div + div { border-top: 1px solid var(--border); }
+  dt { font-weight: 600; font-size: 14px; }
+  dd { color: var(--muted); font-size: 15px; }
+  .notice { background: var(--copper-soft); border: 1px solid #EBD5C6; border-radius: 10px; padding: 18px 22px; margin-top: 16px; font-size: 15px; }
+  .notice strong { display: block; color: #8A4F2E; margin-bottom: 2px; }
+
+  .makers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; list-style: none; }
+  .makers li { display: flex; align-items: center; gap: 14px; padding: 18px; }
+  .avatar { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--night); color: #fff; font-weight: 600; font-size: 14px; }
+  .contact { padding: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 18px; }
+  .contact a { font-weight: 600; font-size: 1.1rem; overflow-wrap: anywhere; }
+
+  footer { border-top: 1px solid var(--border); background: var(--surface); padding: 28px 0; font-size: 13px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  footer img { width: 30px; height: 30px; }
+
+  @media (max-width: 820px) {
+    .hero { padding: 48px 0 56px; }
+    .flow { grid-template-columns: 1fr; margin-top: 36px; }
+    .link { width: 2px; height: 28px; margin-left: 28px; background: repeating-linear-gradient(180deg, var(--mist) 0 6px, transparent 6px 12px); transform-origin: top; }
+    main { grid-template-columns: 1fr; gap: 28px; padding-top: 32px; }
+    nav { position: static; display: flex; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    dl > div { grid-template-columns: 1fr; gap: 4px; }
+    .makers { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="privacy-assets/logo.png" alt="ArchLens">
+    <a class="button" href="#contact">Contact us</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>What happens to your data in ArchLens</h1>
+    <p class="lede">ArchLens keeps a Jira project's agreed scope, shows what changed and shows who can deliver it. This page says what it stores to do that.</p>
+    <p class="updated">Privacy policy, last updated 22 December 2026</p>
+    <ol class="flow" aria-label="How your data moves">
+      <li class="node"><strong>Your Jira site</strong><span>You add requirements, conversations, files and team members inside the ArchLens project page.</span></li>
+      <li class="link" aria-hidden="true"></li>
+      <li class="node ours"><strong>ArchLens server</strong><span>A virtual machine on Microsoft Azure in India. Each site's data is kept separate.</span></li>
+      <li class="link" aria-hidden="true"></li>
+      <li class="node"><strong>Gemini and Supabase</strong><span>Google Gemini does the analysis. Supabase hosts skills records.</span></li>
+    </ol>
+  </div>
+</div>
+
+<main class="wrap">
+  <nav aria-label="On this page">
+    <a href="#store">What we store</a>
+    <a href="#where">Where it goes</a>
+    <a href="#retention">Retention and deletion</a>
+    <a href="#makers">Who makes ArchLens</a>
+    <a href="#contact">Contact and support</a>
+  </nav>
+
+  <div>
+    <section id="store">
+      <h2>What we store</h2>
+      <dl class="card">
+        <div><dt>Project text</dt><dd>Requirements, client conversations and emails you add, including any names written in them, and the analysis produced from that text.</dd></div>
+        <div><dt>Team members</dt><dd>Atlassian account ID, display name, skill ratings, assessment answers and results, and learning plans.</dd></div>
+        <div><dt>Site identifiers</dt><dd>Identifiers of your Jira installation and project, used to keep each site's data separate.</dd></div>
+      </dl>
+      <p style="margin-top:14px">Some settings and records are also kept in Atlassian Forge storage.</p>
+    </section>
+
+    <section id="where">
+      <h2>Where it goes</h2>
+      <dl class="card">
+        <div><dt>Microsoft Azure</dt><dd>Hosts our server, a virtual machine located in India.</dd></div>
+        <div><dt>Supabase</dt><dd>Hosts the database for skills reference data and related records.</dd></div>
+        <div><dt>Google Gemini</dt><dd>Processes text, uploaded files and audio to produce analysis.</dd></div>
+      </dl>
+      <div class="notice">
+        <strong>Do not add confidential or sensitive information</strong>
+        We use the free tier of Google Gemini. Under it, Google may use submitted content to improve its services, and human reviewers may read it.
+      </div>
+      <p style="margin-top:14px">We do not sell your data or use it for advertising.</p>
+    </section>
+
+    <section id="retention">
+      <h2>Retention and deletion</h2>
+      <p>Data is kept while the project runs. Uninstalling the app does not automatically delete data from our server.</p>
+      <p>To have your data deleted, or to get a copy of it, email us from the address linked to your Jira site.</p>
+    </section>
+
+    <section id="makers">
+      <h2>Who makes ArchLens</h2>
+      <p>ArchLens is a student team's project for Atlassian Codegeist 2026.</p>
+      <ul class="makers">
+        <li class="card"><span class="avatar" aria-hidden="true">AK</span><strong>Aayush Kolte</strong></li>
+        <li class="card"><span class="avatar" aria-hidden="true">DM</span><strong>Deep Mehta</strong></li>
+      </ul>
+    </section>
+
+    <section id="contact">
+      <h2>Contact and support</h2>
+      <p>Questions, bugs and data requests can go to either of us.</p>
+      <div class="card contact">
+        <div><strong>Aayush Kolte</strong><br><a href="mailto:ak.prodigyprogrammer1984@gmail.com">ak.prodigyprogrammer1984@gmail.com</a></div>
+        <button class="button" type="button" data-email="ak.prodigyprogrammer1984@gmail.com">Copy email</button>
+      </div>
+      <div class="card contact">
+        <div><strong>Deep Mehta</strong><br><a href="mailto:deepmehta2006@gmail.com">deepmehta2006@gmail.com</a></div>
+        <button class="button" type="button" data-email="deepmehta2006@gmail.com">Copy email</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="privacy-assets/mark.svg" alt="">
+    <span>ArchLens for Jira. Built by Aayush Kolte and Deep Mehta.</span>
+  </div>
+</footer>
+
+<script src="privacy-assets/gsap.min.js"></script>
+<script src="privacy-assets/lenis.min.js"></script>
+<script>
+  document.querySelectorAll('[data-email]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.email)
+        button.textContent = 'Email copied'
+      } catch {
+        button.textContent = 'Select the address to copy'
+      }
+      setTimeout(() => { button.textContent = 'Copy email' }, 2500)
+    })
+  })
+
+  if (window.gsap && window.Lenis && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const lenis = new Lenis({ anchors: true })
+    gsap.ticker.add((time) => lenis.raf(time * 1000))
+    const narrow = matchMedia('(max-width: 820px)').matches
+    const timeline = gsap.timeline({ defaults: { ease: 'power2.out', duration: 0.45 } })
+    document.querySelectorAll('.flow > li').forEach((item) => {
+      timeline.from(item, item.classList.contains('link')
+        ? { [narrow ? 'scaleY' : 'scaleX']: 0, duration: 0.3 }
+        : { autoAlpha: 0, y: 10 }, '-=0.1')
+    })
+  }
+</script>
+</body>
+</html>

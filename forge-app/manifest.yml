@@ -227,11 +227,11 @@ modules:
       handler: index.onIssueCreated
 remotes:
   - key: archlens
-    baseUrl: https://effects-mom-eligibility-strengths.trycloudflare.com
+    baseUrl: https://archlens-dm2026.indiasouthcentral.cloudapp.azure.com
     operations:
       - compute
   - key: skills
-    baseUrl: https://literary-leisure-chest-enb.trycloudflare.com
+    baseUrl: https://archlens-dm2026.indiasouthcentral.cloudapp.azure.com
     operations:
       - compute
 resources:

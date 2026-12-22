@@ -1,6 +1,6 @@
 # ArchLens backend
 
-Technical documentation for backend v0.2. For the API contract aimed at UI work see [FRONTEND_HANDOFF.md](FRONTEND_HANDOFF.md); for measured quality see [EVALUATION.md](EVALUATION.md).
+Technical documentation for backend v0.2. For measured quality see [EVALUATION.md](EVALUATION.md).
 
 ## 1. Design goals
 
@@ -206,7 +206,7 @@ flowchart TB
 - Chat can read, draft, draw and compare, but it cannot approve, reject or snapshot.
 - Each assistant message stores its `citations_json` and `cards_json` so history re-renders identically.
 
-Events: `thread`, `status` (stages: `routing`, `searching`, `reformulating`, `writing`, `drawing`, `comparing`, `drafting`), `token`, `replace`, `card`, `citations`, `error`, `done` (formats in FRONTEND_HANDOFF.md).
+Events: `thread`, `status` (stages: `routing`, `searching`, `reformulating`, `writing`, `drawing`, `comparing`, `drafting`), `token`, `replace`, `card`, `citations`, `error`, `done`.
 
 ## 10. Optional integrations
 

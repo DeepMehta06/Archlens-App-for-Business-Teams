@@ -18,31 +18,6 @@
 
 ---
 
-## Screenshots
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="assets/Screenshot 2026-10-11 160943.png" alt="Landing page" /><br/>
-      <sub><b>Landing page</b> — Start a new project or try the demo</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/Screenshot 2026-10-11 160915.png" alt="Chat + Scope Ledger" /><br/>
-      <sub><b>Chat + Scope Ledger</b> — Ask questions about the project, see extracted requirements with evidence status badges in real-time</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="assets/Screenshot 2026-10-11 160924.png" alt="Auto-generated component diagram" /><br/>
-      <sub><b>Auto-generated diagrams</b> — Architecture, component, sequence, ER, and requirements diagrams from the ledger — exportable as SVG, PNG or PDF</sub>
-    </td>
-  </tr>
-</table>
-
----
-
 ## What it does
 
 ArchLens takes a messy client conversation and turns it into a structured, evidence-backed scope ledger in seconds:
@@ -234,15 +209,7 @@ python -m scripts.check_setup     # verifies FTS5, models, structured output and
 uvicorn app.main:app --reload     # http://127.0.0.1:8000 · API docs at /docs
 ```
 
-### 3. Start the frontend
-
-```bash
-cd frontend
-npm install
-npm run dev                       # http://localhost:5173
-```
-
-### 4. (Optional) Seed the demo project
+### 3. (Optional) Seed the demo project
 
 Seed a labelled Hinglish WhatsApp demo chat through the real pipeline:
 
@@ -250,16 +217,15 @@ Seed a labelled Hinglish WhatsApp demo chat through the real pipeline:
 curl -X POST http://127.0.0.1:8000/api/demo/seed
 ```
 
-Then open `http://localhost:5173`, click **Try the demo**, and explore.
+The web interface for this service is the Jira app in `forge-app/`.
 
 ### Stopping everything
 
 ```powershell
 # Kill by port (PowerShell)
-Get-NetTCPConnection -LocalPort 5173,8000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
 
 # Or by process name
-taskkill /F /IM node.exe
 taskkill /F /IM python.exe
 ```
 

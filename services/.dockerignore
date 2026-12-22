@@ -9,9 +9,7 @@
 **/*.db
 **/*.sqlite3
 **/*.pdf
-skills/frontend
 skills/documentation
-archlens/frontend
 archlens/assets
 archlens/docs
 archlens/test-fixtures

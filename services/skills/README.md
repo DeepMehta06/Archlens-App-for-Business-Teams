@@ -182,23 +182,9 @@ chat_messages:
 
 ## Installation & Setup
 
-### 1. Frontend Setup (Next.js 15)
-```bash
-cd frontend
-npm install
+The web interface for this service is the Jira app in `forge-app/`.
 
-# Environment variables
-cp .env.example .env.local
-# Add:
-NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
-NEXT_PUBLIC_JUDGE0_URL=http://localhost:2358
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-
-npm run dev
-```
-
-### 2. Backend Setup (Django 5.2)
+### Backend Setup (Django 5.2)
 ```bash
 cd backend
 source venv/bin/activate  # Always activate venv first
