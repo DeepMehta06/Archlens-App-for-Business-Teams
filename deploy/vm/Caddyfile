@@ -1,0 +1,8 @@
+archlens-dm2026.indiasouthcentral.cloudapp.azure.com {
+	handle /forge/v1/projects* {
+		reverse_proxy app:8001
+	}
+	handle {
+		reverse_proxy app:8002
+	}
+}

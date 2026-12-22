@@ -1,0 +1,27 @@
+# Production on a single VM: the combined backend image behind Caddy, which obtains the TLS certificate.
+# app.env sits next to this file on the server only and is never committed.
+name: archlens
+
+services:
+  app:
+    image: ghcr.io/deepmehta06/archlens:latest
+    env_file: app.env
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  data:
+  caddy-data:
