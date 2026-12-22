@@ -1,5 +1,5 @@
 # Local development only. Both services bind to 127.0.0.1 and use local stand-ins:
-# ArchLens runs the deterministic fixture model, AdiVirtus runs local Supabase/OpenAI fakes,
+# ArchLens runs the deterministic fixture model, Skills service runs local Supabase/OpenAI fakes,
 # and both verify Forge Invocation Tokens signed by forge-app/.local (npm run dev:keys).
 name: archlens-local
 
@@ -29,18 +29,18 @@ services:
       interval: 5s
       retries: 20
 
-  adivirtus:
-    build: ./services/adivirtus/backend
-    image: adivirtus-backend:dev
+  skills:
+    build: ./services/skills/backend
+    image: skills-backend:dev
     environment:
       <<: *forge-auth
-      ADIVIRTUS_ENV: development
-      ADIVIRTUS_LOCAL_BACKENDS: "1"
-      ADIVIRTUS_LOCAL_DATA: /data/local_supabase.json
+      SKILLS_ENV: development
+      SKILLS_LOCAL_BACKENDS: "1"
+      SKILLS_LOCAL_DATA: /data/local_supabase.json
       DJANGO_SQLITE_PATH: /data/db.sqlite3
-      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,adivirtus"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,skills"
     volumes:
-      - adivirtus-data:/data
+      - skills-data:/data
       - ./forge-app/.local:/run/forge:ro
     ports:
       - "127.0.0.1:8002:8002"
@@ -51,4 +51,4 @@ services:
 
 volumes:
   archlens-data:
-  adivirtus-data:
+  skills-data:

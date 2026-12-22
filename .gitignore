@@ -7,9 +7,9 @@ forge-app/.local/
 **/db.sqlite3
 services/archlens/backend/data/
 
-# Personal data committed in the original AdiVirtus repo (uploaded resumes) - never publish
-services/adivirtus/backend/data/technical_assessments/temp/
-services/adivirtus/backend/data/temp/
+# Personal data committed in the original Skills service repo (uploaded resumes) - never publish
+services/skills/backend/data/technical_assessments/temp/
+services/skills/backend/data/temp/
 
 # Build and dependency output
 node_modules/

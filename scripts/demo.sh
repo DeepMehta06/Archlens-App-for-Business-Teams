@@ -26,14 +26,14 @@ common = {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": env["GEMINI_API_KEY"], "FO
           "GEMINI_MODEL": env.get("GEMINI_MODEL", "gemini-3.5-flash-lite"), "GEMINI_EMBED_MODEL": env.get("GEMINI_EMBED_MODEL", "gemini-embedding-001"),
           "FORGE_AUTH_MODE": "atlassian"}
 archlens = {**common, "APP_ENV": "production", "FORGE_ENABLED": "true", "EXPOSE_LEGACY_API": "false", "ARCHLENS_DATA_DIR": "/data"}
-adivirtus = {**common, "ADIVIRTUS_ENV": "production", "DJANGO_SECRET_KEY": env["DJANGO_SECRET_KEY"], "DJANGO_DEBUG": "false",
+skills = {**common, "SKILLS_ENV": "production", "DJANGO_SECRET_KEY": env["DJANGO_SECRET_KEY"], "DJANGO_DEBUG": "false",
              "DJANGO_ALLOWED_HOSTS": "*", "DJANGO_SQLITE_PATH": "/data/db.sqlite3", "SUPABASE_URL": env["SUPABASE_URL"],
              "SUPABASE_SERVICE_KEY": env["SUPABASE_SERVICE_KEY"],
-             "ADIVIRTUS_FORGE_SERVICE_USER_ID": env.get("ADIVIRTUS_FORGE_SERVICE_USER_ID", "00000000-0000-0000-0000-000000000000")}
-for name, values in (("archlens", archlens), ("adivirtus", adivirtus)):
+             "SKILLS_FORGE_SERVICE_USER_ID": env.get("SKILLS_FORGE_SERVICE_USER_ID", "00000000-0000-0000-0000-000000000000")}
+for name, values in (("archlens", archlens), ("skills", skills)):
     with open(os.path.join(root, ".demo", name + ".env"), "w", encoding="utf-8", newline="\n") as f:
         f.write("".join(f"{k}={v}\n" for k, v in values.items()))
-print("wrote .demo/archlens.env and .demo/adivirtus.env")
+print("wrote .demo/archlens.env and .demo/skills.env")
 EOF
 }
 
@@ -43,7 +43,7 @@ case "${1:-}" in
     write_env
     docker compose -f docker-compose.demo.yml up -d --build --wait
     echo "archlens : $(curl -s -m 20 http://127.0.0.1:8001/forge/v1/health)"
-    echo "adivirtus: HTTP $(curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8002/forge/v1/health) (401 = running, waiting for a Forge token)"
+    echo "skills: HTTP $(curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8002/forge/v1/health) (401 = running, waiting for a Forge token)"
     ;;
   tunnel)
     # Cloudflare quick tunnels: no account, URL stays the same while the process runs.
@@ -51,16 +51,16 @@ case "${1:-}" in
     command -v cloudflared >/dev/null 2>&1 && CF="cloudflared"
     [ -x "$CF" ] || [ "$CF" = "cloudflared" ] || { echo "Install it first: winget install Cloudflare.cloudflared" >&2; exit 1; }
     mkdir -p .demo
-    : > .demo/cf-archlens.log; : > .demo/cf-adivirtus.log
+    : > .demo/cf-archlens.log; : > .demo/cf-skills.log
     nohup "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8001 > .demo/cf-archlens.log 2>&1 &
-    nohup "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8002 > .demo/cf-adivirtus.log 2>&1 &
+    nohup "$CF" tunnel --no-autoupdate --url http://127.0.0.1:8002 > .demo/cf-skills.log 2>&1 &
     for i in $(seq 1 40); do
       a="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' .demo/cf-archlens.log | head -1 || true)"
-      b="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' .demo/cf-adivirtus.log | head -1 || true)"
+      b="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' .demo/cf-skills.log | head -1 || true)"
       [ -n "$a" ] && [ -n "$b" ] && break; sleep 1
     done
     echo "ARCHLENS_URL=$a   (put in forge-app/manifest.yml remotes: archlens)"
-    echo "ADIVIRTUS_URL=$b   (remotes: adivirtus)"
+    echo "SKILLS_URL=$b   (remotes: skills)"
     echo "A new name can take 1-3 minutes before it resolves. Then: forge deploy -e development --approve MAJOR_VERSION_RULE and forge install --upgrade."
     echo "Do NOT stop these tunnels while recording. Stop them with: bash scripts/demo.sh down"
     ;;

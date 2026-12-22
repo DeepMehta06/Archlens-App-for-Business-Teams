@@ -12,16 +12,18 @@ services:
       - archlens-demo-data:/data
     ports:
       - "127.0.0.1:8001:8001"
+    dns: [1.1.1.1, 8.8.8.8]
 
-  adivirtus:
-    build: ./services/adivirtus/backend
-    image: adivirtus-backend:dev
-    env_file: .demo/adivirtus.env
+  skills:
+    build: ./services/skills/backend
+    image: skills-backend:dev
+    env_file: .demo/skills.env
     volumes:
-      - adivirtus-demo-data:/data
+      - skills-demo-data:/data
     ports:
       - "127.0.0.1:8002:8002"
+    dns: [1.1.1.1, 8.8.8.8]
 
 volumes:
   archlens-demo-data:
-  adivirtus-demo-data:
+  skills-demo-data:
