@@ -1,17 +1,15 @@
 import type { ComponentType, ReactNode } from 'react';
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import type { Valued, ValueKind } from '../../../../src/domain/provenance';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyArt } from '@/components/art';
-import { AnimatedValue } from '@/components/motion';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { valueText } from '@/lib/format';
 import type { ApiError } from '@/lib/api';
 
 const KIND: Record<ValueKind, { label: string; variant: 'verified' | 'info' | 'caution' | 'outline'; help: string }> = {
-  measured: { label: 'Measured', variant: 'verified', help: 'Read directly from Jira, ArchLens or AdiVirtus.' },
+  measured: { label: 'Measured', variant: 'verified', help: 'Read directly from Jira, ArchLens.' },
   calculated: { label: 'Calculated', variant: 'info', help: 'Derived by a documented rule from measured values.' },
   assumption: { label: 'Assumption', variant: 'caution', help: 'Entered by a person in this app. Not measured.' },
   unknown: { label: 'Unknown', variant: 'outline', help: 'Not enough data. ArchLens never invents a number.' },
@@ -22,7 +20,7 @@ export function ProvChip({ v }: { v: Valued<unknown> }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span>
+        <span tabIndex={0}>
           <Badge variant={k.variant}>{k.label}</Badge>
         </span>
       </TooltipTrigger>
@@ -36,21 +34,27 @@ export function ProvChip({ v }: { v: Valued<unknown> }) {
   );
 }
 
-export type Tone = 'violet' | 'blue' | 'cyan' | 'amber' | 'coral' | 'mint' | 'pink' | 'error';
+export type Tone = 'neutral' | 'success' | 'warning' | 'critical';
 
-/** A coloured metric tile. The icon chip and tone come from the caller; the provenance chip is always shown. */
-export function Metric({ label, v, suffix, format, tone = 'violet', icon: Icon }: { label: string; v: Valued<any>; suffix?: string; format?: (v: Valued<any>) => string; tone?: Tone; icon?: ComponentType<{ className?: string }> }) {
-  const text = format ? format(v) : valueText(v, suffix);
-  return (
-    <div className="tile" data-tone={tone}>
-      <div className="tile-head">
-        <span className="tile-label" title={label}>{label}</span>
-        {Icon && <span className="tile-chip"><Icon /></span>}
-      </div>
-      <div className={`tile-value ${v.value === null ? 'is-muted' : ''}`}><AnimatedValue text={text} /></div>
-      <div className="tile-foot"><ProvChip v={v} /></div>
-    </div>
+/** A row of figures that share one frame. */
+export function Stats({ children }: { children: ReactNode }) {
+  return <div className="stats">{children}</div>;
+}
+
+export function Stat({ label, value, note, tone = 'neutral', icon: Icon, onClick, empty }: { label: string; value: ReactNode; note?: ReactNode; tone?: Tone; icon?: ComponentType<{ className?: string }>; onClick?: () => void; empty?: boolean }) {
+  const body = (
+    <>
+      <span className="stat-label">{Icon && <Icon />}{label}</span>
+      <span className="stat-value" data-empty={empty}>{value}</span>
+      {note && <span className="stat-note">{note}</span>}
+    </>
   );
+  return onClick ? <button type="button" className="stat" data-tone={tone} onClick={onClick}>{body}</button> : <div className="stat" data-tone={tone}>{body}</div>;
+}
+
+/** A figure with its provenance label. */
+export function Metric({ label, v, suffix, format, tone, icon }: { label: string; v: Valued<any>; suffix?: string; format?: (v: Valued<any>) => string; tone?: Tone; icon?: ComponentType<{ className?: string }> }) {
+  return <Stat label={label} tone={tone} icon={icon} empty={v.value === null} value={format ? format(v) : valueText(v, suffix)} note={<ProvChip v={v} />} />;
 }
 
 export function Section({ title, hint, actions, children }: { title: string; hint?: string; actions?: ReactNode; children: ReactNode }) {
@@ -58,8 +62,8 @@ export function Section({ title, hint, actions, children }: { title: string; hin
     <section className="mb-7">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+          <h2 className="m-0 text-base font-semibold">{title}</h2>
+          {hint && <p className="m-0 max-w-3xl text-[13px] text-muted-foreground">{hint}</p>}
         </div>
         {actions}
       </div>
@@ -70,10 +74,10 @@ export function Section({ title, hint, actions, children }: { title: string; hin
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="empty-state flex flex-col items-center rounded-lg border border-dashed p-8 text-center">
-      <EmptyArt />
-      <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-md text-sm text-muted-foreground">{children}</div>}
+    <div className="flex flex-col items-center rounded-[10px] border border-dashed bg-surface px-6 py-7 text-center">
+      <Inbox className="mb-2 size-5 text-muted-foreground" aria-hidden="true" />
+      <p className="m-0 font-medium">{title}</p>
+      {children && <div className="mt-1 max-w-md text-[13px] text-muted-foreground">{children}</div>}
     </div>
   );
 }
@@ -81,10 +85,10 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function ErrorBox({ error, onRetry }: { error: ApiError | string; onRetry?: () => void }) {
   const message = typeof error === 'string' ? error : error.message;
   return (
-    <div className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-danger" role="alert">
+    <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-danger" role="alert">
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-        <div className="flex-1 text-sm">{message}</div>
+        <div className="flex-1 text-[13px]">{message}</div>
         {onRetry && (
           <Button size="xs" variant="outline" onClick={onRetry}>
             <RefreshCw /> Retry
@@ -107,7 +111,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
       <Loader2 className="size-4 animate-spin" />
       {label}
     </span>
@@ -116,8 +120,8 @@ export function Spinner({ label }: { label?: string }) {
 
 export function Quote({ children, who }: { children: ReactNode; who?: string }) {
   return (
-    <blockquote className="border-l-2 border-primary/50 bg-muted/50 px-3 py-1.5 text-sm italic">
-      “{children}”{who && <span className="ml-2 not-italic text-xs text-muted-foreground">— {who}</span>}
+    <blockquote className="m-0 rounded-md bg-surface-subtle px-3 py-2 text-[13px]">
+      “{children}”{who && <span className="mt-0.5 block text-xs text-muted-foreground">{who}</span>}
     </blockquote>
   );
 }

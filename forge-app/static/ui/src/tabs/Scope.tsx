@@ -1,14 +1,22 @@
+import { FileUpload } from '@/components/fileUpload';
+import { baselineDocument, questionsDocument } from '../../../../src/domain/documents';
+import { DocumentActions } from '@/components/documents';
+import { useApp } from '@/lib/analysis';
 import { useEffect, useState } from 'react';
 import { Check, FilePlus2, Lock, X } from 'lucide-react';
+import { questionMessage } from '../../../../src/domain/followup';
+import { CopyButton } from '@/components/followup';
+import { CHART, Columns, Panel, SplitBar, Waterfall } from '@/components/charts';
+import { DataTable } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Empty, ErrorBox, Loading, Quote, Section, Spinner } from '@/components/common';
+import { Empty, ErrorBox, Loading, Quote, Section, Spinner, Stat, Stats } from '@/components/common';
 import { api, newRequestId } from '@/lib/api';
-import { when } from '@/lib/format';
+import { waiting, when } from '@/lib/format';
 import { errorMessage, useAsync } from '@/lib/hooks';
 
 const approvalVariant = (a: string) => (a === 'approved' ? 'verified' : a === 'rejected' ? 'danger' : 'caution');
@@ -16,11 +24,14 @@ const approvalLabel = (a: string) => (a === 'needs_review' ? 'Needs review' : a[
 const evidenceVariant = (e: string) => (e === 'explicit' ? 'verified' : e === 'unknown' ? 'outline' : 'caution');
 
 export function Scope({ project, onChanged }: { project: any; onChanged: () => void }) {
+  const { project: ref } = useApp();
   const ledger = useAsync(() => api('ledger'), []);
   const baselines = useAsync(() => api('baselines'), []);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [approvalFilter, setApprovalFilter] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState('');
 
   async function review(itemId: string, approval: string) {
     setBusyId(itemId);
@@ -40,8 +51,12 @@ export function Scope({ project, onChanged }: { project: any; onChanged: () => v
   const questions: any[] = ledger.data?.questions ?? [];
   const approved = items.filter((i) => i.approval_status === 'approved').length;
 
+  const visible = items.filter((i) => (!approvalFilter || i.approval_status === approvalFilter) && (!typeFilter || i.item_type === typeFilter));
+  const types = [...new Set<string>(items.map((i) => i.item_type))].sort();
+
   return (
     <div>
+      <ScopeOverview items={items} baselines={(baselines.data ?? []) as any[]} ready={!!ledger.data && !!baselines.data} />
       <AddDocument project={project} onDone={() => { void ledger.reload(); onChanged(); }} />
       {error && <div className="mb-4"><ErrorBox error={error} /></div>}
 
@@ -53,46 +68,58 @@ export function Scope({ project, onChanged }: { project: any; onChanged: () => v
         ) : items.length === 0 ? (
           <Empty title="No requirements yet">Add a scope document or chat export above. ArchLens extracts requirements and checks every quote against the source.</Empty>
         ) : (
-          <div className="overflow-hidden rounded-lg border">
-            {items.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
-                <button className="min-w-0 flex-1 text-left" onClick={() => setDetailId(item.id)}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-id text-xs text-muted-foreground">{item.display_id}</span>
-                    <span className="font-medium">{item.title}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                    <Badge variant="outline">{item.item_type}</Badge>
-                    <Badge variant={evidenceVariant(item.evidence_status)}>{item.evidence_status}</Badge>
-                    <span className="text-muted-foreground">
-                      {item.evidence_verified}/{item.evidence_total} quotes verified · said by {item.stated_by || 'unknown'}
-                      {item.open_questions > 0 && ` · ${item.open_questions} open question(s)`}
-                    </span>
-                  </div>
-                </button>
-                <Badge variant={approvalVariant(item.approval_status)}>{approvalLabel(item.approval_status)}</Badge>
-                <div className="flex gap-1">
-                  <Button size="xs" variant="outline" disabled={busyId === item.id || item.approval_status === 'approved'} onClick={() => review(item.id, 'approved')}>
-                    <Check /> Approve
-                  </Button>
-                  <Button size="xs" variant="outline" disabled={busyId === item.id || item.approval_status === 'rejected'} onClick={() => review(item.id, 'rejected')}>
-                    <X /> Reject
-                  </Button>
+          <DataTable
+            rows={visible}
+            rowKey={(i) => i.id}
+            search={(i) => `${i.display_id} ${i.title} ${i.stated_by}`}
+            searchLabel="Search requirements"
+            toolbar={
+              <>
+                <div className="segmented" role="group" aria-label="Filter by review status">
+                  {[[null, 'All'], ['approved', 'Approved'], ['needs_review', 'Needs review'], ['rejected', 'Rejected']].map(([id, label]) => (
+                    <button type="button" key={label} aria-pressed={approvalFilter === id} onClick={() => setApprovalFilter(id)}>{label}</button>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </div>
+                <select className="field" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by type">
+                  <option value="">All types</option>
+                  {types.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </>
+            }
+            columns={[
+              { id: 'id', label: 'ID', sort: (i) => i.display_id, cell: (i) => <span className="font-mono-id whitespace-nowrap">{i.display_id}</span> },
+              { id: 'title', label: 'Requirement', sort: (i) => i.title.toLowerCase(), cell: (i) => (
+                <>
+                  <button type="button" className="border-0 bg-transparent p-0 text-left font-medium hover:underline" onClick={() => setDetailId(i.id)}>{i.title}</button>
+                  <span className="block text-xs text-muted-foreground">{i.evidence_verified}/{i.evidence_total} quotes verified · said by {i.stated_by || 'unknown'}{i.open_questions > 0 && ` · ${i.open_questions} open question(s)`}</span>
+                </>
+              ) },
+              { id: 'type', label: 'Type', sort: (i) => i.item_type, cell: (i) => <div className="flex flex-wrap gap-1"><Badge variant="outline">{i.item_type}</Badge><Badge variant={evidenceVariant(i.evidence_status)}>{i.evidence_status}</Badge></div> },
+              { id: 'status', label: 'Status', sort: (i) => i.approval_status, cell: (i) => <Badge variant={approvalVariant(i.approval_status)}>{approvalLabel(i.approval_status)}</Badge> },
+              { id: 'actions', label: 'Review', cell: (i) => (
+                <div className="flex gap-1">
+                  <Button size="xs" variant="outline" disabled={busyId === i.id || i.approval_status === 'approved'} onClick={() => review(i.id, 'approved')}><Check /> Approve</Button>
+                  <Button size="xs" variant="outline" disabled={busyId === i.id || i.approval_status === 'rejected'} onClick={() => review(i.id, 'rejected')}><X /> Reject</Button>
+                </div>
+              ) },
+            ]}
+          />
         )}
       </Section>
 
       {questions.length > 0 && (
-        <Section title="Open questions" hint="Things the client has not made clear. Confirm them before freezing the baseline.">
+        <Section
+          title="Open questions"
+          hint="Things the client has not made clear. Confirm them before freezing the baseline."
+          actions={<div className="flex max-w-full flex-wrap justify-end gap-2"><CopyButton label="Copy questions for client" getText={() => questionMessage(questions)} />{ref && <DocumentActions getDoc={() => questionsDocument({ project: ref, generatedAt: new Date().toISOString(), questions })} />}</div>}
+        >
           <ul className="space-y-2">
             {questions.map((q) => (
               <li key={q.id} className="rounded-lg border p-3 text-sm">
                 <div className="flex items-center gap-2">
                   <Badge variant={q.priority === 'high' ? 'danger' : 'caution'}>{q.priority}</Badge>
                   <span className="font-medium">{q.question}</span>
+                  {q.created_at && <span className="ml-auto shrink-0 text-xs text-muted-foreground">open {waiting(q.created_at)}</span>}
                 </div>
                 <p className="mt-1 text-muted-foreground">{q.reason}</p>
               </li>
@@ -113,12 +140,13 @@ export function Scope({ project, onChanged }: { project: any; onChanged: () => v
         ) : (
           <ul className="divide-y rounded-lg border">
             {[...(baselines.data as any[])].sort((a, b) => b.version - a.version).map((s) => (
-              <li key={s.id} className="flex items-center justify-between px-3 py-2 text-sm">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>
                   <Badge variant="info" className="mr-2">v{s.version}</Badge>
                   {s.label} · {s.snapshot_json.items.length} requirement(s)
                 </span>
-                <span className="text-xs text-muted-foreground">{when(s.created_at)}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{when(s.created_at)}</span>
+                {ref && <span className="flex flex-wrap justify-end gap-2"><DocumentActions getDoc={() => baselineDocument({ project: ref, generatedAt: new Date().toISOString(), snapshot: s })} /></span>}
               </li>
             ))}
           </ul>
@@ -126,6 +154,75 @@ export function Scope({ project, onChanged }: { project: any; onChanged: () => v
       </Section>
 
       <ItemDialog itemId={detailId} onClose={() => setDetailId(null)} />
+    </div>
+  );
+}
+
+/** The frozen baseline against what is approved in the ledger right now. */
+function ScopeOverview({ items, baselines, ready }: { items: any[]; baselines: any[]; ready: boolean }) {
+  const ordered = [...baselines].sort((a, b) => a.version - b.version);
+  const [picked, setPicked] = useState<number | null>(null);
+  if (!ready || items.length === 0) return null;
+  const base = ordered.find((s) => s.version === picked) ?? ordered.at(-1);
+  const approved = items.filter((i) => i.approval_status === 'approved');
+  const frozen: any[] = base?.snapshot_json.items ?? [];
+  const before = new Map(frozen.map((i) => [i.display_id, i]));
+  const now = new Set(approved.map((i) => i.display_id));
+  const added = approved.filter((i) => !before.has(i.display_id));
+  const removed = frozen.filter((i) => !now.has(i.display_id));
+  const modified = approved.filter((i) => before.has(i.display_id) && (before.get(i.display_id).title !== i.title || (i.description !== undefined && before.get(i.display_id).description !== i.description)));
+  const byType = [...new Set<string>(items.map((i) => i.item_type))].sort();
+  const palette = [CHART.eucalyptus, CHART.copper, CHART.sage, CHART.amber, CHART.grey];
+  const changed = [...added.map((i) => ({ ...i, how: 'Added' })), ...modified.map((i) => ({ ...i, how: 'Modified' })), ...removed.map((i) => ({ ...i, how: 'Removed' }))];
+
+  return (
+    <div>
+      {base && (
+        <>
+          <div className="toolbar">
+            <label className="text-[13px] text-muted-foreground" htmlFor="base-version">Compare with baseline</label>
+            <select id="base-version" className="field" value={base.version} onChange={(e) => setPicked(Number(e.target.value))}>
+              {[...ordered].reverse().map((s) => <option key={s.id} value={s.version}>v{s.version} {s.label}</option>)}
+            </select>
+          </div>
+          <Stats>
+            <Stat label="In the baseline" value={frozen.length} note={`Frozen ${when(base.created_at)}`} />
+            <Stat label="Approved now" value={approved.length} note={`${items.length} in the ledger`} />
+            <Stat label="Added since" tone={added.length ? 'warning' : 'neutral'} value={added.length} note="Approved, not frozen" />
+            <Stat label="Modified since" tone={modified.length ? 'warning' : 'neutral'} value={modified.length} note="Wording changed" />
+            <Stat label="Removed since" tone={removed.length ? 'critical' : 'neutral'} value={removed.length} note="No longer approved" />
+          </Stats>
+        </>
+      )}
+      <div className="grid-3">
+        {base && (
+          <Panel title="Baseline to current" hint="Approved requirements added and removed since the freeze.">
+            <Waterfall steps={[{ name: `v${base.version}`, delta: frozen.length, total: true }, { name: 'Added', delta: added.length }, { name: 'Removed', delta: -removed.length }, { name: 'Now', delta: approved.length, total: true }]} height={190} />
+          </Panel>
+        )}
+        {ordered.length > 0 && (
+          <Panel title="Scope over versions">
+            <Columns label="Requirements per baseline version" data={ordered.map((s) => ({ name: `v${s.version}`, count: s.snapshot_json.items.length }))} series={[{ key: 'count', name: 'Requirements', color: CHART.sage }]} height={190} />
+          </Panel>
+        )}
+        <Panel title="By requirement type" hint="Everything in the ledger.">
+          <SplitBar parts={byType.map((t, i) => ({ id: t, label: t, value: items.filter((x) => x.item_type === t).length, color: palette[i % palette.length] }))} />
+        </Panel>
+      </div>
+      {changed.length > 0 && (
+        <Section title="Changed since the baseline">
+          <ul className="m-0 list-none divide-y rounded-[10px] border bg-surface p-0 text-[13px]">
+            {changed.map((c) => (
+              <li key={`${c.how}-${c.display_id}`} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <Badge variant={c.how === 'Removed' ? 'danger' : c.how === 'Added' ? 'insight' : 'caution'}>{c.how}</Badge>
+                <span className="font-mono-id">{c.display_id}</span>
+                <span>{c.title}</span>
+                {c.how === 'Modified' && <span className="w-full text-xs text-muted-foreground">Was: {before.get(c.display_id).title}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }
@@ -200,6 +297,7 @@ function AddDocument({ project, onDone }: { project: any; onDone: () => void }) 
           </div>
         </div>
         <Textarea rows={8} value={text} maxLength={200_000} onChange={(e) => setText(e.target.value)} placeholder="Paste the conversation or document text here…" aria-label="Scope document text" />
+        <FileUpload maxChars={200_000} onText={(spoken) => setText((current) => (current.trim() ? `${current.trimEnd()}\n${spoken}` : spoken))} />
         {error && <ErrorBox error={error} />}
         {job?.status === 'failed' && <ErrorBox error={job.error_message || 'Extraction failed. Try again.'} />}
         {job && job.status !== 'failed' && job.status !== 'completed' && <Spinner label={`Extracting requirements… ${job.stage}`} />}

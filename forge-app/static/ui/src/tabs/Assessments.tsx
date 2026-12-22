@@ -1,12 +1,15 @@
+import { assessmentDocument } from '../../../../src/domain/documents';
+import { DocumentActions } from '@/components/documents';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Play, XCircle } from 'lucide-react';
 import type { Assessment } from '../../../../src/remote/clients';
+import { CHART, HBars, Panel, SplitBar } from '@/components/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Empty, ErrorBox, Loading, Section } from '@/components/common';
+import { Empty, ErrorBox, Loading, Section, Stat, Stats } from '@/components/common';
 import { CompetencyBar } from '@/components/skills';
 import { api, newRequestId } from '@/lib/api';
 import { useApp } from '@/lib/analysis';
@@ -47,6 +50,8 @@ export function Assessments() {
         onConsumed={() => setIntent(null)}
         onCreated={() => void list.reload()}
       />
+
+      <AssessmentSummary items={items} />
 
       {result && <ResultCard assessment={result} mine={result.account_id === me} name={names.get(result.account_id) ?? result.account_id} onClose={() => setResultId(null)} />}
 
@@ -295,9 +300,18 @@ function Player({ id, onClose, onFinished }: { id: string; onClose: () => void; 
 }
 
 function ResultCard({ assessment: a, mine, name, onClose }: { assessment: Assessment; mine: boolean; name: string; onClose: () => void }) {
+  const { project } = useApp();
   if (!a.result) return null;
   return (
-    <Section title={`Result: ${name}`} actions={<Button size="sm" variant="ghost" onClick={onClose}>Close</Button>}>
+    <Section
+      title={`Result: ${name}`}
+      actions={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {project && <DocumentActions getDoc={() => assessmentDocument({ project, generatedAt: new Date().toISOString(), assessment: a, person: name })} />}
+          <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
+        </div>
+      }
+    >
       <div className="space-y-3 rounded-lg border p-4">
         {a.result.skills.map((s) => (
           <div key={s.skill_key}>
@@ -310,7 +324,7 @@ function ResultCard({ assessment: a, mine, name, onClose }: { assessment: Assess
             {s.missed_concepts.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Concepts to revisit: {s.missed_concepts.join('; ')}</p>}
           </div>
         ))}
-        <p className="text-xs text-muted-foreground">Recorded as assessment evidence. It is combined with any manager rating using AdiVirtus' own scoring rule.</p>
+        <p className="text-xs text-muted-foreground">Recorded as assessment evidence. It is combined with any manager rating using ArchLens' own scoring rule.</p>
         {mine && (
           <details>
             <summary className="cursor-pointer text-sm font-medium">Review your answers</summary>
@@ -336,3 +350,38 @@ function ResultCard({ assessment: a, mine, name, onClose }: { assessment: Assess
   );
 }
 
+
+const STATUS: Array<[string, string, string]> = [['submitted', 'Submitted', CHART.eucalyptus], ['ready', 'Waiting to be taken', CHART.amber], ['generating', 'Being written', CHART.sage], ['failed', 'Failed', CHART.critical]];
+const LEVELS = ['Novice', 'Basic', 'Intermediate', 'Advanced', 'Expert'];
+
+function AssessmentSummary({ items }: { items: Assessment[] }) {
+  if (items.length === 0) return null;
+  const done = items.filter((a) => a.status === 'submitted');
+  const results: any[] = done.flatMap((a) => (a.result as any)?.skills ?? []);
+  const skills = [...new Set(items.flatMap((a) => a.skills.map((k) => k.skill_name)))].sort();
+  const tested = (name: string) => done.filter((a) => a.skills.some((k) => k.skill_name === name)).length;
+  const asked = (name: string) => items.filter((a) => a.skills.some((k) => k.skill_name === name)).length;
+
+  return (
+    <div>
+      <Stats>
+        <Stat label="Completion" value={`${Math.round((done.length / items.length) * 100)}%`} note={`${done.length} of ${items.length} submitted`} />
+        <Stat label="Pending" tone={items.some((a) => a.status === 'ready') ? 'warning' : 'neutral'} value={items.filter((a) => a.status === 'ready').length} note="Waiting to be taken" />
+        <Stat label="Skills covered" value={`${skills.filter((k) => tested(k) > 0).length} / ${skills.length}`} note="With a submitted result" />
+      </Stats>
+      <div className="grid-3">
+        <Panel title="Status">
+          <SplitBar parts={STATUS.map(([id, label, color]) => ({ id, label, color, value: items.filter((a) => a.status === id).length }))} />
+        </Panel>
+        <Panel title="Coverage by skill" hint="Submitted out of requested.">
+          <HBars max={1} format={(v) => `${Math.round(v * 100)}%`} data={skills.slice(0, 8).map((k) => ({ id: k, label: k, value: tested(k) / asked(k), note: `${tested(k)} of ${asked(k)}` }))} />
+        </Panel>
+        <Panel title="Levels achieved" hint="Submitted results by level.">
+          {results.length === 0 ? <p className="text-[13px] text-muted-foreground">No results yet.</p> : (
+            <HBars data={LEVELS.map((level) => ({ id: level, label: level, value: results.filter((r) => String(r.level).toLowerCase() === level.toLowerCase()).length }))} />
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}

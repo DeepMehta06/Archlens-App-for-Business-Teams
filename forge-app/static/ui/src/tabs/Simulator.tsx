@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { planDocument } from '../../../../src/domain/documents';
+import { DocumentActions } from '@/components/documents';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Gavel, RefreshCw } from 'lucide-react';
+import { awaitingClient } from '../../../../src/domain/followup';
 import type { Scenario } from '../../../../src/domain/scenarios';
+import { DecisionFollowUp } from '@/components/followup';
+import { CHART, Columns, HBars, Panel } from '@/components/charts';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +23,7 @@ import { StageStrip } from './Analysis';
 const num = (s: string): number | undefined => (s.trim() === '' || Number.isNaN(Number(s)) ? undefined : Math.max(0, Number(s)));
 
 export function Simulator() {
-  const { view, setView, analysisId, goTab, refreshOverview } = useApp();
+  const { project, view, setView, analysisId, goTab, refreshOverview } = useApp();
   if (!analysisId || !view) return <Empty title="No analysis selected">Open one on the <button className="text-primary underline" onClick={() => goTab('analysis')}>Change Analysis</button> tab.</Empty>;
   const outputs = view.outputs;
   return (
@@ -28,7 +34,7 @@ export function Simulator() {
       ) : (
         <>
           <Assumptions view={view} onSaved={(v) => { setView(v); }} />
-          <Plans outputs={outputs} />
+          <Plans outputs={outputs} actions={project && <div className="flex flex-wrap justify-end gap-2"><DocumentActions getDoc={() => planDocument({ project, generatedAt: new Date().toISOString(), analysis: view.analysis, report: view.report, ...outputs })} /></div>} />
           <Decide view={view} onDecided={async () => { setView(await api('getAnalysis', { analysisId })); void refreshOverview(); }} />
         </>
       )}
@@ -169,19 +175,63 @@ function Field({ id, label, value, onChange }: { id: string; label: string; valu
   );
 }
 
-function Plans({ outputs }: { outputs: any }) {
+function Plans({ outputs, actions }: { outputs: any; actions: ReactNode }) {
   const rec = outputs.recommendation;
   return (
-    <Section title="Decision plans" hint="Four ways to respond. The suggestion is rule-based; you decide.">
-      <div className="mb-3 rounded-lg border border-primary/40 bg-accent p-3 text-sm">
+    <Section title="Decision plans" hint="Four ways to respond. The suggestion is rule-based; you decide." actions={actions}>
+      <div className="insight mb-3 p-3 text-[13px]">
         <strong>Rule-based suggestion: Plan {rec.scenarioId}.</strong>
         <ul className="mt-1 list-disc pl-5">{rec.reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
         <p className="mt-1 text-xs text-muted-foreground">Fewest uncovered skills, then lowest risk score, then C, A, B. It does not know your client or budget.</p>
       </div>
+      <Comparison scenarios={outputs.scenarios} suggested={rec.scenarioId} />
       <div className="grid gap-3 lg:grid-cols-2">
         {(outputs.scenarios as Scenario[]).map((s) => <PlanCard key={s.id} s={s} suggested={s.id === rec.scenarioId} />)}
       </div>
     </Section>
+  );
+}
+
+function Comparison({ scenarios, suggested }: { scenarios: Scenario[]; suggested: string }) {
+  const number = (v: { value: unknown }) => (typeof v.value === 'number' ? v.value : null);
+  const rows: Array<[string, (s: Scenario) => any]> = [
+    ['Extra effort (days)', (s) => s.timeline.effortDays],
+    ['Extra time (weeks)', (s) => s.timeline.weeks],
+    ['Within target', (s) => s.timeline.withinTarget],
+    ['Skills covered', (s) => s.skills.covered],
+    ['Skills uncovered', (s) => s.skills.uncovered],
+    ['Skills not assessed', (s) => s.skills.unknown],
+  ];
+  return (
+    <div className="mb-4">
+      <div className="grid-3">
+        <Panel title="Skill coverage by plan">
+          <Columns label="Skills covered, uncovered and not assessed for each plan" data={scenarios.map((s) => ({ name: `Plan ${s.id}`, covered: number(s.skills.covered), uncovered: number(s.skills.uncovered), unknown: number(s.skills.unknown) }))} series={[{ key: 'covered', name: 'Covered', color: CHART.eucalyptus }, { key: 'uncovered', name: 'Uncovered', color: CHART.critical }, { key: 'unknown', name: 'Not assessed', color: CHART.grey }]} height={180} />
+        </Panel>
+        <Panel title="Extra time" hint="Unknown until effort and capacity are entered.">
+          <HBars format={(v) => `${Math.round(v * 10) / 10} wk`} data={scenarios.map((s) => ({ id: s.id, label: `Plan ${s.id}`, value: number(s.timeline.weeks), color: s.id === suggested ? CHART.eucalyptus : CHART.sage }))} />
+        </Panel>
+        <Panel title="Risk exposure" hint="Risks the rules raise for each plan.">
+          <HBars data={scenarios.map((s) => ({ id: s.id, label: `Plan ${s.id}`, value: s.risks.length, color: s.risks.some((r) => r.severity === 'high') ? CHART.critical : CHART.amber, note: s.risks.map((r) => r.title).join('; ') }))} />
+        </Panel>
+      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Measure</TableHead>
+            {scenarios.map((s) => <TableHead key={s.id}>Plan {s.id}{s.id === suggested ? ' (suggested)' : ''}<span className="block font-normal">{s.name}</span></TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(([label, pick]) => (
+            <TableRow key={label}>
+              <TableCell>{label}</TableCell>
+              {scenarios.map((s) => <TableCell key={s.id}><span className="mr-1.5 font-medium">{valueText(pick(s))}</span><ProvChip v={pick(s)} /></TableCell>)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -271,6 +321,7 @@ function Decide({ view, onDecided }: { view: any; onDecided: () => Promise<void>
   const types: any[] = work.data?.issueTypes ?? [];
   const wantsCr = outcome === 'approved' && createCr;
   const ready = status === 'ready' || status === 'partial';
+  const awaiting = new Set(awaitingClient(view.decisions).map((d) => d.id));
 
   async function submit() {
     setBusy(true);
@@ -319,6 +370,7 @@ function Decide({ view, onDecided }: { view: any; onDecided: () => Promise<void>
               </div>
               {d.notes && <p className="mt-1">{d.notes}</p>}
               {d.jira.error && <p className="mt-1 text-xs text-danger">{d.jira.error}</p>}
+              <DecisionFollowUp decision={d} awaiting={awaiting.has(d.id)} onChanged={onDecided} />
             </li>
           ))}
         </ul>

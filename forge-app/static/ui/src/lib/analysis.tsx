@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { AnalysisRecord, AnalysisOutputs, DecisionRecord } from '../../../../src/app/records';
 import type { CapabilityResult, ChangeReport } from '../../../../src/domain/types';
+import type { ProjectRef } from '../../../../src/domain/document';
 import { api, ApiException, type ApiError } from './api';
 
 export interface AnalysisView {
@@ -16,6 +17,7 @@ export type Intent =
   | { type: 'path'; skill: string; category?: string; current: number; target: number; context: string; accountId?: string };
 
 export interface AppContextValue {
+  project: ProjectRef | null;
   intent: Intent | null;
   setIntent: (intent: Intent | null) => void;
   analysisId: string | null;

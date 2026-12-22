@@ -1,11 +1,14 @@
+import { learningDocument } from '../../../../src/domain/documents';
+import { DocumentActions } from '@/components/documents';
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, FileText, GraduationCap, Headphones, Video, Wand2 } from 'lucide-react';
 import type { LearningPathView } from '../../../../src/remote/clients';
+import { Panel } from '@/components/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Empty, ErrorBox, Loading, ProvChip, Section, Spinner } from '@/components/common';
+import { Empty, ErrorBox, Loading, ProvChip, Section, Spinner, Stat, Stats } from '@/components/common';
 import { CompetencyBar } from '@/components/skills';
 import { assumed, calculated } from '../../../../src/domain/provenance';
 import { api, newRequestId } from '@/lib/api';
@@ -36,13 +39,14 @@ export function Learning() {
 
   return (
     <div>
+      <GapClosure paths={paths} names={names} onOpen={setSelectedId} />
       <CreateForm
         team={team.data}
         intent={intent?.type === 'path' ? intent : null}
         onConsumed={() => setIntent(null)}
         onCreated={(id) => { setSelectedId(id); void list.reload(); }}
       />
-      <Section title="Learning paths" hint="Each path is designed with AdiVirtus' ADDIE method (analyse, design, develop, implement, evaluate) for one person and one skill.">
+      <Section title="Learning paths" hint="Each path is designed with ArchLens' ADDIE method (analyse, design, develop, implement, evaluate) for one person and one skill.">
         {list.loading && !list.data ? (
           <Loading rows={2} />
         ) : list.error ? (
@@ -82,7 +86,7 @@ function CreateForm({ team, intent, onConsumed, onCreated }: { team: any; intent
   const users: any[] = (team?.jiraUsers ?? []).filter((u: any) => team.teamAccountIds.includes(u.accountId));
 
   useEffect(() => {
-    if (!intent) return;
+    if (!intent || !team) return;
     setSkill(intent.skill);
     setCategory(intent.category);
     setCurrent(intent.current);
@@ -91,9 +95,9 @@ function CreateForm({ team, intent, onConsumed, onCreated }: { team: any; intent
     if (intent.accountId && users.some((u) => u.accountId === intent.accountId)) setAccountId(intent.accountId);
     onConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intent]);
+  }, [intent, team]);
   useEffect(() => {
-    if (!accountId && users.length) setAccountId(users[0].accountId);
+    if (!accountId && users.length) setAccountId((chosen) => chosen || users[0].accountId);
   }, [users.length, accountId]);
 
   const names = [...new Set((taxonomy.data ?? []).map((t: any) => t.name))].sort();
@@ -163,7 +167,7 @@ function CreateForm({ team, intent, onConsumed, onCreated }: { team: any; intent
 }
 
 function PathDetail({ path: p, me, name, analysisView, onChanged }: { path: LearningPathView; me: string; name: string; analysisView: ReturnType<typeof useApp>['view']; onChanged: () => Promise<void> }) {
-  const { setView, goTab } = useApp();
+  const { project, setView, goTab } = useApp();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState('');
@@ -212,7 +216,8 @@ function PathDetail({ path: p, me, name, analysisView, onChanged }: { path: Lear
   return (
     <Section
       title={`${p.skill_name} · ${name}`}
-      hint={`${p.current_competency} → ${p.target_competency} · created ${when(p.created_at)} · ${p.source === 'addie_agent' || p.source === 'addie_prompt' ? "designed with AdiVirtus' ADDIE method" : p.source === 'fixture' ? 'LOCAL FIXTURE (not model output)' : 'source unknown'}`}
+      hint={`${p.current_competency} → ${p.target_competency} · created ${when(p.created_at)} · ${p.source === 'addie_agent' || p.source === 'addie_prompt' ? "designed with ArchLens' ADDIE method" : p.source === 'fixture' ? 'LOCAL FIXTURE (not model output)' : 'source unknown'}`}
+      actions={project && <div className="flex flex-wrap justify-end gap-2"><DocumentActions getDoc={() => learningDocument({ project, generatedAt: new Date().toISOString(), path: p, person: name })} /></div>}
     >
       <div className="mb-4 rounded-lg border p-4">
         <div className="mb-1 flex items-center justify-between text-sm">
@@ -256,7 +261,7 @@ function PathDetail({ path: p, me, name, analysisView, onChanged }: { path: Lear
 
       {!mine && <p className="mb-2 text-sm text-muted-foreground">Only {name.split(' ')[0]} can tick off steps on their own path.</p>}
       {error && <div className="mb-2"><ErrorBox error={error} /></div>}
-      <ol className="space-y-2">
+      <ol className="m-0 list-none space-y-2 p-0">
         {nodes.map((n) => {
           const Icon = NODE_ICON[n.node_type] ?? BookOpen;
           const done = p.completed_nodes.includes(n.node_number);
@@ -282,5 +287,42 @@ function PathDetail({ path: p, me, name, analysisView, onChanged }: { path: Lear
         })}
       </ol>
     </Section>
+  );
+}
+
+/** Where each plan starts, where completed steps project it to, and where it aims. */
+function GapClosure({ paths, names, onOpen }: { paths: LearningPathView[]; names: Map<string, string>; onOpen: (id: string) => void }) {
+  if (paths.length === 0) return null;
+  const ready = paths.filter((p) => p.status === 'completed');
+  const finished = ready.filter((p) => (p.progress_percent ?? 0) >= 100);
+  return (
+    <div>
+      <Stats>
+        <Stat label="Learning plans" value={paths.length} />
+        <Stat label="In progress" value={ready.length - finished.length} />
+        <Stat label="All steps done" tone={finished.length ? 'success' : 'neutral'} value={finished.length} note="Reassess to measure" />
+        <Stat label="Skills targeted" value={new Set(paths.map((p) => p.skill_name)).size} />
+      </Stats>
+      {ready.length > 0 && (
+        <div className="mb-6">
+          <Panel title="Gap closure" hint="Solid: starting level. Light: projected from completed steps, not measured. Line: target.">
+            {ready.map((p) => {
+              const projected = p.projected_competency ?? p.current_competency;
+              return (
+                <button type="button" key={p.id} className="bar-row" onClick={() => onOpen(p.id)}>
+                  <span className="truncate">{p.skill_name}, {(names.get(p.account_id) ?? p.account_id).split(' ')[0]}</span>
+                  <span className="bar-track">
+                    <i style={{ width: `${p.current_competency}%`, background: 'var(--chart-1)' }} />
+                    <i style={{ width: `${Math.max(0, projected - p.current_competency)}%`, background: 'var(--chart-3)' }} />
+                    <span className="bar-mark" style={{ left: `${p.target_competency}%` }} />
+                  </span>
+                  <span className="tabular text-right font-medium">{projected}/{p.target_competency}</span>
+                </button>
+              );
+            })}
+          </Panel>
+        </div>
+      )}
+    </div>
   );
 }

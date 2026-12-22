@@ -1,7 +1,11 @@
+import { FileUpload } from '@/components/fileUpload';
+import { analysisDocument } from '../../../../src/domain/documents';
+import { DocumentActions } from '@/components/documents';
 import { ReplyDraft } from '@/components/scopeFeatures';
 import { useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import type { ScopeFinding } from '../../../../src/domain/types';
+import { CHART, Panel, SplitBar, TraceGraph } from '@/components/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,10 +14,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Empty, ErrorBox, Loading, Quote, Section, Spinner } from '@/components/common';
 import { api, newRequestId } from '@/lib/api';
 import { useApp } from '@/lib/analysis';
-import { changeTypeLabel, changeTypeVariant, when } from '@/lib/format';
+import { changeTypeLabel, changeTypeVariant, skillStatusLabel, when } from '@/lib/format';
 import { errorMessage, useAsync } from '@/lib/hooks';
 
-const STAGE_LABEL: Record<string, string> = { scope: 'Scope comparison (ArchLens)', capability: 'Team capability (AdiVirtus)', jira: 'Jira work items' };
+const STAGE_LABEL: Record<string, string> = { scope: 'Scope comparison (ArchLens)', capability: 'Team capability', jira: 'Jira work items' };
 const statusVariant = (s: string) => (s === 'completed' ? 'verified' : s === 'failed' ? 'danger' : s === 'running' || s === 'pending' ? 'info' : 'outline');
 
 export function StageStrip({ view }: { view: any }) {
@@ -71,13 +75,14 @@ export function StageStrip({ view }: { view: any }) {
 }
 
 export function Analysis({ baselineVersion }: { baselineVersion: number | null }) {
-  const { analysisId, setAnalysisId, view, viewError, viewLoading, refreshOverview, goTab } = useApp();
+  const { project, analysisId, setAnalysisId, view, viewError, viewLoading, refreshOverview, goTab } = useApp();
   const list = useAsync(() => api<any[]>('listAnalyses'), [analysisId, view?.analysis.status]);
   const [text, setText] = useState('');
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [requestId, setRequestId] = useState(() => newRequestId('an'));
+  const [kind, setKind] = useState<string | null>(null);
 
   async function start() {
     setBusy(true);
@@ -105,6 +110,7 @@ export function Analysis({ baselineVersion }: { baselineVersion: number | null }
             <Input id="in-label" value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Client follow-up, 21 Dec" />
           </div>
           <Textarea rows={6} value={text} maxLength={50_000} onChange={(e) => setText(e.target.value)} aria-label="Incoming change request" placeholder="Paste the client's new request or message…" />
+          <FileUpload maxChars={50_000} onText={(spoken) => setText((current) => (current.trim() ? `${current.trimEnd()}\n${spoken}` : spoken))} />
           {error && <ErrorBox error={error} />}
           <Button onClick={start} disabled={busy || !text.trim() || !baselineVersion}>
             <Search /> {busy ? 'Starting…' : 'Analyse change'}
@@ -152,10 +158,23 @@ export function Analysis({ baselineVersion }: { baselineVersion: number | null }
                 <Section
                   title="What the client changed"
                   hint={`Report ${view.report.id.slice(0, 8)} · baseline v${view.report.snapshot_version ?? '?'} · ${view.report.findings.length} statement(s) checked`}
-                  actions={view.outputs && <Button size="sm" onClick={() => goTab('impact')}>See delivery impact</Button>}
+                  actions={
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {project && <DocumentActions getDoc={() => analysisDocument({ project, generatedAt: new Date().toISOString(), analysis: view.analysis, report: view.report! })} />}
+                      {view.outputs && <Button size="sm" onClick={() => goTab('impact')}>See delivery impact</Button>}
+                    </div>
+                  }
                 >
+                  <div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4">
+                    <Panel title="Classification" hint="Click a class to show only those statements.">
+                      <SplitBar selected={kind} onSelect={setKind} parts={Object.entries(TYPE_COLOR).map(([id, color]) => ({ id, label: changeTypeLabel[id], color, value: view.report!.findings.filter((f) => f.scope_change_type === id).length }))} />
+                    </Panel>
+                    <Panel title="Traceability" hint="From the approved requirement to what the client now says, and the skills it needs.">
+                      <FindingGraph view={view} />
+                    </Panel>
+                  </div>
                   <div className="space-y-3">
-                    {view.report.findings.map((f) => <FindingCard key={f.index} finding={f} view={view} />)}
+                    {view.report.findings.filter((f) => !kind || f.scope_change_type === kind).map((f) => <FindingCard key={f.index} finding={f} view={view} />)}
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
                     ArchLens has no "removal" class. A removal shows up as a contradiction with an approved requirement and is flagged as "Needs clarification".
@@ -174,6 +193,7 @@ export function Analysis({ baselineVersion }: { baselineVersion: number | null }
 function FindingCard({ finding: f, view }: { finding: ScopeFinding; view: any }) {
   const fid = `F${f.index + 1}`;
   const skills = (view.capability?.coverage.skills ?? []).filter((s: any) => s.required_by.includes(fid));
+  const issues: any[] = view.outputs?.impact.changes.find((c: any) => c.findingId === fid)?.affectedIssues ?? [];
   return (
     <div className="rounded-lg border p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -183,14 +203,13 @@ function FindingCard({ finding: f, view }: { finding: ScopeFinding; view: any })
         {!f.incoming_evidence.verified && f.incoming_evidence.quote && <Badge variant="caution">quote not verified</Badge>}
       </div>
       <p className="font-medium">{f.incoming_claim}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{f.explanation}</p>
+      <details className="mt-1 text-[13px]">
+        <summary className="text-muted-foreground">Why it was classified this way</summary>
+        <p className="mt-1 mb-0">{f.explanation}</p>
+      </details>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client now says</div>
-          {f.incoming_evidence.quote ? <Quote who={f.incoming_evidence.source_label ?? undefined}>{f.incoming_evidence.quote}</Quote> : <p className="text-sm text-muted-foreground">No verbatim quote available.</p>}
-        </div>
-        <div>
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Approved baseline says</div>
+          <div className="mb-1 text-xs font-semibold text-muted-foreground">Approved baseline says</div>
           {f.original_requirements.length === 0 ? (
             <p className="text-sm text-muted-foreground">No matching approved requirement — this is new scope.</p>
           ) : (
@@ -204,6 +223,10 @@ function FindingCard({ finding: f, view }: { finding: ScopeFinding; view: any })
             </div>
           )}
         </div>
+        <div>
+          <div className="mb-1 text-xs font-semibold text-muted-foreground">Client now says</div>
+          {f.incoming_evidence.quote ? <Quote who={f.incoming_evidence.source_label ?? undefined}>{f.incoming_evidence.quote}</Quote> : <p className="text-sm text-muted-foreground">No verbatim quote available.</p>}
+        </div>
       </div>
       {skills.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
@@ -211,6 +234,32 @@ function FindingCard({ finding: f, view }: { finding: ScopeFinding; view: any })
           {skills.map((s: any) => <Badge key={s.skill_key} variant="outline">{s.name} ≥{s.required_level}</Badge>)}
         </div>
       )}
+      {issues.length > 0 && (
+        <p className="mt-2 mb-0 text-xs text-muted-foreground">Affected Jira work: {issues.map((i) => `${i.key} ${i.summary}`).join('; ')}</p>
+      )}
     </div>
+  );
+}
+
+const TYPE_COLOR: Record<string, string> = { addition: CHART.copper, modification: CHART.amber, ambiguous: CHART.critical, unchanged: CHART.eucalyptus };
+
+function FindingGraph({ view }: { view: any }) {
+  const findings: ScopeFinding[] = view.report.findings;
+  if (findings.length === 0) return <Empty title="No statements found" />;
+  const requirements = new Map(findings.flatMap((f) => f.original_requirements.map((r) => [r.display_id, r.title] as const)));
+  const skills: any[] = view.capability?.coverage.skills ?? [];
+  const used = skills.filter((s) => s.required_by.length > 0);
+  return (
+    <TraceGraph
+      columns={[
+        { label: 'Approved requirement', nodes: [...requirements].map(([id, title]) => ({ id: `r:${id}`, title: id, detail: title, color: CHART.eucalyptus })) },
+        { label: 'Client statement', nodes: findings.map((f) => ({ id: `f:F${f.index + 1}`, title: `F${f.index + 1} ${changeTypeLabel[f.scope_change_type]}`, detail: f.incoming_claim, color: TYPE_COLOR[f.scope_change_type] })) },
+        { label: 'Skill needed', nodes: used.map((s) => ({ id: `s:${s.skill_key}`, title: s.name, detail: `Level ${s.required_level}, ${skillStatusLabel[s.status]}`, color: s.status === 'covered' ? CHART.eucalyptus : s.status === 'unassessed' ? CHART.grey : CHART.critical })) },
+      ]}
+      edges={[
+        ...findings.flatMap((f) => f.original_requirements.map((r): [string, string] => [`r:${r.display_id}`, `f:F${f.index + 1}`])),
+        ...used.flatMap((s) => s.required_by.map((id: string): [string, string] => [`f:${id}`, `s:${s.skill_key}`])),
+      ]}
+    />
   );
 }

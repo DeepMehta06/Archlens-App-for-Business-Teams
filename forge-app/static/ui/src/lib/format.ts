@@ -41,11 +41,17 @@ export const priorityVariant = (p: string | undefined): 'danger' | 'caution' | '
 export const sourceLabel: Record<string, string> = {
   manager_rating: 'Manager rating',
   quiz_assessment: 'Assessment',
-  adivirtus_assessment: 'AdiVirtus assessment',
+  skills_assessment: 'Skill assessment',
 };
 
 export const levelFor = (n: number) => (n >= 80 ? 'Expert' : n >= 60 ? 'Advanced' : n >= 40 ? 'Intermediate' : n >= 20 ? 'Basic' : 'Novice');
 
 /** Colour for a 0-100 competency, shared by bars and the heatmap. */
 export const competencyTone = (n: number | null): string =>
-  n === null ? 'bg-muted text-muted-foreground' : n >= 80 ? 'bg-verified text-white' : n >= 70 ? 'bg-verified-soft text-verified' : n >= 40 ? 'bg-caution-soft text-caution' : 'bg-danger-soft text-danger';
+  n === null ? 'bg-muted text-muted-foreground' : n >= 80 ? 'bg-primary text-white' : n >= 70 ? 'bg-verified-soft text-verified' : n >= 40 ? 'bg-caution-soft text-caution' : 'bg-danger-soft text-danger';
+
+/** "since today", "for 1 day", "for 12 days" */
+export function waiting(iso: string): string {
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+  return days < 1 ? 'since today' : `for ${days} day${days === 1 ? '' : 's'}`;
+}

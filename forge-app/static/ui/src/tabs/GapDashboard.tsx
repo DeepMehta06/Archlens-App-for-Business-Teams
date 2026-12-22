@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { GraduationCap, ClipboardCheck } from 'lucide-react';
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Legend } from 'recharts';
+import { CHART, HBars, Panel, SplitBar } from '@/components/charts';
 import type { CoverageSkill } from '../../../../src/domain/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Empty, Section } from '@/components/common';
+import { Empty, Section, Stat, Stats } from '@/components/common';
 import { Cell, CompetencyBar } from '@/components/skills';
 import { useApp } from '@/lib/analysis';
 import { categoryLabel, priorityLabel, priorityVariant, skillStatusLabel, skillStatusVariant, sourceLabel } from '@/lib/format';
@@ -31,9 +31,6 @@ export function GapDashboard() {
 
   const summary = coverage.summary;
   const members = coverage.members;
-  const radarSkills = coverage.skills.slice(0, 10);
-  const radar = radarSkills.map((s) => ({ skill: s.name.length > 16 ? `${s.name.slice(0, 15)}…` : s.name, Required: s.required_level, Best: s.best_competency ?? undefined }));
-
   function assess(s: CoverageSkill) {
     setIntent({ type: 'assess', skills: [{ name: s.name, requiredLevel: s.required_level }], context: `${s.name} is needed by ${s.required_by.join(', ')} in "${view?.analysis.incomingLabel ?? 'the change request'}".` });
     goTab('assessments');
@@ -53,20 +50,20 @@ export function GapDashboard() {
   }
 
   return (
-    <Section title="Skill gap dashboard" hint={`For "${view.analysis.incomingLabel ?? 'the selected change'}". Required levels come from AdiVirtus' ideal skill matrix per requirement; actual levels come from assessments and manager ratings.`}>
-      <div className="gap-dashboard">
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Tile label="Required skills" value={summary.required_skills} />
-        <Tile label="Covered" value={summary.covered} tone="verified" />
-        <Tile label="Below target" value={summary.below_target} tone="caution" />
-        <Tile label="Gaps / missing" value={summary.gap + summary.missing} tone="danger" />
-        <Tile label="Not assessed" value={summary.unassessed} note="unknown, not zero" />
-      </div>
+    <Section title="Skill gap dashboard" hint={`For "${view.analysis.incomingLabel ?? 'the selected change'}". Required levels come from ArchLens' ideal skill matrix per requirement; actual levels come from assessments and manager ratings.`}>
+      <div>
+      <Stats>
+        <Stat label="Required skills" value={summary.required_skills} />
+        <Stat label="Covered" tone="success" value={summary.covered} />
+        <Stat label="Below target" tone="warning" value={summary.below_target} />
+        <Stat label="Gaps or missing" tone="critical" value={summary.gap + summary.missing} />
+        <Stat label="Not assessed" value={summary.unassessed} note="Unknown, not zero" />
+      </Stats>
 
       {coverage.categories && coverage.categories.length > 0 && (
         <div className="mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           {coverage.categories.map((c) => (
-            <div key={c.category} className="gap-category-card rounded-lg border p-4">
+            <div key={c.category} className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">{categoryLabel[c.category] ?? c.category}</span>
                 <span className="text-xs text-muted-foreground">{c.skills} skill{c.skills === 1 ? '' : 's'}</span>
@@ -85,24 +82,28 @@ export function GapDashboard() {
         </div>
       )}
 
-      {radarSkills.length >= 3 && (
-        <div className="gap-radar-card mb-4 rounded-lg border p-4">
-          <div className="mb-1 text-sm font-semibold">Required level vs best on the team</div>
-          <div className="h-72" role="img" aria-label="Radar chart comparing the required level with the best team competency for each skill">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radar} outerRadius="75%">
-                <PolarGrid />
-                <PolarAngleAxis dataKey="skill" tick={{ fontSize: 11 }} />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 10 }} />
-                <Radar name="Required" dataKey="Required" stroke="#172b4d" fill="#172b4d" fillOpacity={0.12} />
-                <Radar name="Best on team" dataKey="Best" stroke="#5847eb" fill="#5847eb" fillOpacity={0.35} connectNulls={false} />
-                <Legend />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-xs text-muted-foreground">Skills nobody has been assessed on have no purple point; they are not plotted as zero.</p>
-        </div>
-      )}
+      <div className="grid-2">
+        <Panel title="Required versus assessed" hint="The line is the level the change needs; the bar is the best recorded on the team.">
+          {coverage.skills.slice(0, 12).map((c) => (
+            <div key={c.skill_key} className="bar-row">
+              <span className="truncate" title={c.name}>{c.name}</span>
+              <CompetencyBar value={c.best_competency} required={c.required_level} />
+              <span className="tabular text-right font-medium">{c.best_competency ?? <span className="font-normal text-muted-foreground">Unknown</span>}</span>
+            </div>
+          ))}
+          {coverage.skills.length > 12 && <p className="mt-2 text-xs text-muted-foreground">12 of {coverage.skills.length}. All are listed below.</p>}
+        </Panel>
+        <Panel title="Capability distribution" hint="Required skills by where the team stands.">
+          <SplitBar parts={[
+            { id: 'covered', label: 'Covered', value: summary.covered, color: CHART.eucalyptus },
+            { id: 'below', label: 'Below target', value: summary.below_target, color: CHART.amber },
+            { id: 'gap', label: 'Gap or missing', value: summary.gap + summary.missing, color: CHART.critical },
+            { id: 'unassessed', label: 'Not assessed', value: summary.unassessed, color: CHART.grey },
+          ]} />
+          <h4 className="mt-4 mb-1 text-[13px] font-semibold">Skills assessed per person</h4>
+          <HBars max={summary.required_skills || undefined} data={[...members].sort((a, b) => a.display_name.localeCompare(b.display_name)).map((m) => ({ id: m.account_id, label: m.display_name, value: coverage.skills.filter((c) => m.skills?.[c.skill_key]).length, color: CHART.sage }))} format={(v) => `${v}/${summary.required_skills}`} />
+        </Panel>
+      </div>
 
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter skills">
         {([['all', 'All skills'], ['gaps', 'Gaps only'], ['unassessed', 'Not assessed']] as const).map(([id, label]) => (
@@ -113,7 +114,7 @@ export function GapDashboard() {
       <div className="space-y-3">
         {skills.length === 0 && <Empty title="No skills in this filter" />}
         {skills.map((s) => (
-          <div key={s.skill_key} className="gap-skill-card rounded-lg border p-4">
+          <div key={s.skill_key} className="rounded-lg border p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{s.name}</span>
               <Badge variant="outline">{categoryLabel[s.category] ?? s.category}</Badge>
@@ -139,7 +140,7 @@ export function GapDashboard() {
             </div>
             {(s.root_problems ?? []).length > 0 && (
               <div className="mt-2 rounded-md bg-danger-soft/50 p-2 text-sm">
-                <div className="text-xs font-semibold uppercase tracking-wide text-danger">Root problem (from assessment)</div>
+                <div className="text-xs font-semibold text-danger">Root problem (from assessment)</div>
                 {s.root_problems!.map((r, i) => <p key={i}><strong>{r.member}:</strong> {r.text}{r.evidence ? <span className="text-muted-foreground"> ({r.evidence})</span> : null}</p>)}
               </div>
             )}
@@ -157,17 +158,6 @@ export function GapDashboard() {
       </div>
       </div>
     </Section>
-  );
-}
-
-function Tile({ label, value, tone, note }: { label: string; value: number; tone?: 'verified' | 'caution' | 'danger'; note?: string }) {
-  const color = tone === 'verified' ? 'text-verified' : tone === 'caution' ? 'text-caution' : tone === 'danger' ? 'text-danger' : '';
-  return (
-    <div className={`gap-tile gap-tile-${tone ?? 'neutral'} rounded-lg border bg-card p-4`}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold ${color}`}>{value}</div>
-      {note && <div className="text-xs text-muted-foreground">{note}</div>}
-    </div>
   );
 }
 

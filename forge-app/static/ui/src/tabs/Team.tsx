@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
+import { History, Users } from 'lucide-react';
+import { staleEvidence } from '../../../../src/domain/followup';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Empty, ErrorBox, Loading, Section } from '@/components/common';
 import { api } from '@/lib/api';
-import { levelFor, sourceLabel } from '@/lib/format';
+import { levelFor, sourceLabel, when } from '@/lib/format';
 import { GapDashboard } from './GapDashboard';
 import { errorMessage, useAsync } from '@/lib/hooks';
 
@@ -43,7 +44,7 @@ export function Team() {
     <div>
       <GapDashboard />
       {!data.capabilityServiceAvailable && (
-        <div className="mb-4"><ErrorBox error="The capability service (AdiVirtus) could not be reached. You can still pick the team, but ratings cannot be shown or saved until it is back." onRetry={team.reload} /></div>
+        <div className="mb-4"><ErrorBox error="The capability service could not be reached. You can still pick the team, but ratings cannot be shown or saved until it is back." onRetry={team.reload} /></div>
       )}
       <Section title="Delivery team" hint="Pick who works on this project. Skills are only compared for people listed here.">
         <div className="rounded-lg border p-4">
@@ -52,7 +53,7 @@ export function Team() {
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {data.jiraUsers.map((u: any) => (
-                <label key={u.accountId} className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent">
+                <label key={u.accountId} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
                   <input
                     type="checkbox"
                     checked={selected.includes(u.accountId)}
@@ -72,7 +73,7 @@ export function Team() {
         </div>
       </Section>
 
-      <Section title="Skill ratings" hint="Ratings are what you or AdiVirtus recorded, from 0 to 100. A skill nobody has been rated on is reported as not assessed, never as zero.">
+      <Section title="Skill ratings" hint="Ratings are what you or ArchLens recorded, from 0 to 100. A skill nobody has been rated on is reported as not assessed, never as zero.">
         {data.teamAccountIds.length === 0 ? (
           <Empty title="No team members yet">Save a team above, then rate their skills.</Empty>
         ) : (
@@ -96,6 +97,7 @@ function MemberCard({ accountId, name, member, taxonomy, disabled, onSaved }: { 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const names = useMemo(() => [...new Set(taxonomy.map((t) => t.name))].sort(), [taxonomy]);
+  const stale = new Map(staleEvidence(member ? [member] : [], new Date()).map((e) => [e.skillName, e.updatedAt]));
 
   async function rate() {
     setBusy(true);
@@ -117,7 +119,10 @@ function MemberCard({ accountId, name, member, taxonomy, disabled, onSaved }: { 
       <div className="mb-3 flex flex-wrap gap-1.5">
         {(member?.skills ?? []).length === 0 && <span className="text-sm text-muted-foreground">No skills rated yet.</span>}
         {(member?.skills ?? []).map((s: any) => (
-          <Badge key={`${s.skill_id}:${s.source}`} variant="outline">{s.skill_name} · {s.competency} ({s.level}) · {sourceLabel[s.source] ?? s.source}</Badge>
+          <Badge key={`${s.skill_id}:${s.source}`} variant={stale.has(s.skill_name) ? 'caution' : 'outline'} title={s.updated_at ? `Updated ${when(s.updated_at)}` : undefined}>
+            {s.skill_name} · {s.competency} ({s.level}) · {sourceLabel[s.source] ?? s.source}
+            {stale.has(s.skill_name) && <><History /> old</>}
+          </Badge>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-2">
