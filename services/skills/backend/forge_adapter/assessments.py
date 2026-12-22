@@ -74,7 +74,10 @@ def public_questions(session: AssessmentSession) -> list[dict]:
     ]
 
 
-def session_out(session: AssessmentSession, *, include_questions: bool) -> dict:
+def session_out(session: AssessmentSession, *, viewer: str | None, include_questions: bool = False) -> dict:
+    result = session.result_json
+    if result and viewer != session.account_id:
+        result = {**result, "review": []}
     out = {
         "id": str(session.id),
         "account_id": session.account_id,
@@ -87,7 +90,7 @@ def session_out(session: AssessmentSession, *, include_questions: bool) -> dict:
         "question_count": len(session.questions_json),
         "created_at": session.created_at.isoformat(),
         "submitted_at": session.submitted_at.isoformat() if session.submitted_at else None,
-        "result": session.result_json,
+        "result": result,
     }
     if include_questions and session.status == AssessmentSession.STATUS_READY:
         out["questions"] = public_questions(session)

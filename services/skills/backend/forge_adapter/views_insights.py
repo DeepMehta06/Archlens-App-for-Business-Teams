@@ -65,7 +65,7 @@ def assessments_collection(request):
     if request.method == "GET":
         rows = AssessmentSession.objects.filter(installation_id=installation).order_by("-created_at")[:200]
         account = request.query_params.get("account_id")
-        return Response([assessments.session_out(r, include_questions=False) for r in rows if not account or r.account_id == account])
+        return Response([assessments.session_out(r, viewer=_principal(request)) for r in rows if not account or r.account_id == account])
     key, failure = _idempotency(request)
     if failure:
         return failure
@@ -75,7 +75,7 @@ def assessments_collection(request):
     data = serializer.validated_data
     existing = AssessmentSession.objects.filter(installation_id=installation, idempotency_key=key).first()
     if existing:
-        return Response({"assessment": assessments.session_out(existing, include_questions=False), "replayed": True}, status=202)
+        return Response({"assessment": assessments.session_out(existing, viewer=_principal(request)), "replayed": True}, status=202)
     if not TeamMember.objects.filter(installation_id=installation, account_id=data["account_id"]).exists():
         return error("member_not_found", "Register the team member first.", 404)
     try:
@@ -91,10 +91,10 @@ def assessments_collection(request):
             )
     except IntegrityError:
         session = AssessmentSession.objects.get(installation_id=installation, idempotency_key=key)
-        return Response({"assessment": assessments.session_out(session, include_questions=False), "replayed": True}, status=202)
+        return Response({"assessment": assessments.session_out(session, viewer=_principal(request)), "replayed": True}, status=202)
     assessments.start_generation(session)
     session.refresh_from_db()
-    return Response({"assessment": assessments.session_out(session, include_questions=False), "replayed": False}, status=202)
+    return Response({"assessment": assessments.session_out(session, viewer=_principal(request)), "replayed": False}, status=202)
 
 
 @forge_view(["GET"])
@@ -107,7 +107,7 @@ def assessment_detail(request, assessment_id):
             status=AssessmentSession.STATUS_FAILED, error_message="Question generation stopped responding; request a new assessment."
         )
         session.refresh_from_db()
-    return Response(assessments.session_out(session, include_questions=_principal(request) == session.account_id))
+    return Response(assessments.session_out(session, viewer=_principal(request), include_questions=_principal(request) == session.account_id))
 
 
 @forge_view(["POST"])
@@ -126,7 +126,7 @@ def assessment_submit(request, assessment_id):
         session = assessments.submit(session, serializer.validated_data["answers"])
     except assessments.AssessmentError as exc:
         return error(exc.code, exc.message, exc.status)
-    return Response({"assessment": assessments.session_out(session, include_questions=False), "replayed": replayed})
+    return Response({"assessment": assessments.session_out(session, viewer=_principal(request)), "replayed": replayed})
 
 
 class LearningPathSerializer(serializers.Serializer):

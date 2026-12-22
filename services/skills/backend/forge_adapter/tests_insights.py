@@ -83,6 +83,11 @@ class InsightsTests(TestCase):
         self.assertTrue(0 < skill["competency"] < 100)
         self.assertTrue(skill["missed_concepts"])
         self.assertTrue(self.submit(self.asha, assessment_id, answers).json()["replayed"])
+        url = f"/forge/v1/assessments/{assessment_id}"
+        self.assertEqual(len(self.asha.get(url).json()["result"]["review"]), 5)
+        for other in (self.pm, self.ben):
+            self.assertEqual(other.get(url).json()["result"]["review"], [])
+            self.assertEqual(other.get("/forge/v1/assessments").json()[0]["result"]["review"], [])
         self.assertEqual(MemberSkillAssessment.objects.filter(account_id="acc-asha").count(), 1)
 
         job = self.pm.post(
